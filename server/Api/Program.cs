@@ -51,6 +51,8 @@ namespace MuelleDoce
                 app.UseDefaultFiles();
                 app.UseStaticFiles();
             }
+            // Resolve directory indexes (including /presentacion/) before selecting the SPA fallback.
+            app.UseRouting();
             app.MapOpenApi();
             app.MapGet("/health", () => Results.Ok(new { status = "ready" }));
             app.MapGet("/api/capabilities", () => new { signalR = true, storage = "SQL Server" });
