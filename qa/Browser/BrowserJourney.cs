@@ -55,6 +55,8 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
             ReducedMotion = ReducedMotion.Reduce
         });
         var supervisor = await Page(desktop, options.Site);
+        await ReadGuide(supervisor);
+        await supervisor.GetByRole(AriaRole.Link, new() { Name = "Abrir Supervisión", Exact = true }).ClickAsync();
         var count = supervisor.GetByTestId("received-count");
         await Expect(count).ToHaveTextAsync("10", new() { Timeout = 45_000 });
         await SwitchWorkstations(supervisor);
@@ -86,6 +88,31 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
         if (options.Presentation) await Presentation(supervisor);
         if (options.WebKit) await Tablet(playwright);
         Require(errors.IsEmpty, string.Join(Environment.NewLine, errors));
+    }
+
+    private async Task ReadGuide(IPage page)
+    {
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToContainTextAsync("dos veces");
+        var run = page.GetByTestId("guide-run");
+        var result = page.GetByTestId("guide-result");
+        await page.RouteAsync("**/api/sessions", route => route.FulfillAsync(new() {
+            Status = 503, ContentType = "application/json", Body = "{\"message\":\"Servicio temporalmente ocupado\"}"
+        }));
+        await run.ClickAsync();
+        await Expect(result).ToContainTextAsync("Servicio temporalmente ocupado");
+        await page.UnrouteAsync("**/api/sessions");
+        await run.ClickAsync();
+        await Expect(result).ToContainTextAsync("Una sola entrada", new() { Timeout = 45_000 });
+        var receipt = page.GetByRole(AriaRole.Link, new() { Name = "Abrir esta recepción" });
+        var url = new Uri(options.Site, (await receipt.GetAttributeAsync("href"))!);
+        var id = Guid.Parse(HttpUtility.ParseQueryString(url.Query)["session"]!);
+        var saved = await Snapshot(page.Context.APIRequest, id);
+        Require((int)saved["received"]! == 11 && saved["events"]!.AsArray()
+            .Count(e => (string?)e!["code"] == "MD-011" && (string?)e["kind"] == "scan") == 1,
+            "La guía debe mostrar una recepción con un único movimiento para MD-011.");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Tecnologías y código" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Qué hace cada tecnología" })).ToBeInViewportAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Cómo usé la IA durante el desarrollo" })).ToBeVisibleAsync();
     }
 
     private static async Task SwitchWorkstations(IPage page)

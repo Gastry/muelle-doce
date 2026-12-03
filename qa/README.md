@@ -16,6 +16,8 @@ Por defecto se usa `http://localhost:8080`. Para probar el despliegue público, 
 
 ## Recorrido del navegador con Playwright para .NET
 
+El recorrido abre la portada, comprueba el reintento tras un error, envía dos lecturas desde la guía y vuelve a leer la recepción por HTTP. Exige once bultos recibidos y un solo movimiento para MD-011. Después abre Supervisión desde su tarjeta y verifica que esa sesión parte de diez bultos.
+
 Compila el proyecto antes de instalar los navegadores. Se necesita PowerShell para el instalador generado por Playwright. En Linux el argumento `--with-deps` instala las dependencias del sistema.
 
 ```sh
