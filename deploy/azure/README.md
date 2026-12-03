@@ -12,7 +12,7 @@
 
 El dominio `muelle-doce.gastry.es` reenvía HTTPS y WebSocket al [origen de Container Apps](https://ca-muelle-doce-demo.redwater-e2e84c39.northeurope.azurecontainerapps.io/). El [primer despliegue verificado](https://github.com/Gastry/muelle-doce/actions/runs/47141759812/attempts/2) comprobó la revisión, las capacidades y la persistencia de una recepción. El historial de [publicaciones de Azure](https://github.com/Gastry/muelle-doce/actions/workflows/azure.yml) distingue la publicación de imagen del despliegue completo. En este último, el paso de verificación devuelve el enlace HTTPS de la revisión probada.
 
-Los archivos de `/presentacion/` conservan la misma URL en cada entrega. El Worker consulta Azure para servir la versión publicada y pide al navegador que la revalide antes de reutilizarla. Tras desplegar, compara el PDF descargado desde el dominio del portfolio con el archivo de la revisión. [Opciones de caché de Workers](https://developers.cloudflare.com/workers/runtime-apis/fetch/)
+Los archivos de `/presentacion/` y los vídeos de `/media/` conservan la misma URL en cada entrega. El Worker consulta Azure para servir la versión publicada y pide al navegador que la revalide antes de reutilizarla. Tras desplegar, compara el PDF y el vídeo descargados desde el dominio del portfolio con los archivos de la revisión. [Opciones de caché de Workers](https://developers.cloudflare.com/workers/runtime-apis/fetch/)
 
 La API usa un usuario contenido en `MuelleDoce`. Sus reglas de cortafuegos son de base de datos, con una regla por IP de salida publicada por Container Apps. La inicialización verificó 161 reglas y se retiró la regla temporal del servidor.
 

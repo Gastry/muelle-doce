@@ -115,8 +115,8 @@ export default {
         reply.headers.set("Cache-Control", "no-store, no-transform");
         return reply;
       }
-      if (url.pathname.startsWith("/presentacion/")) {
-        // The slides, images and PDF keep their public filenames across releases.
+      if (url.pathname.startsWith("/presentacion/") || url.pathname.startsWith("/media/")) {
+        // Presentation assets and recorded demos retain their public filenames across releases.
         const origin = await fetch(upstream, { cache: "no-store" });
         const reply = new Response(origin.body, origin);
         reply.headers.set("Cache-Control", "no-cache");
