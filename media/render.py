@@ -70,7 +70,7 @@ def capture(base, folder):
     with sync_playwright() as pw:
         desktop = pw.chromium.launch()
         page = desktop.new_page(viewport={"width":1160,"height":800}, locale="es-ES")
-        page.goto(base)
+        page.goto(base.rstrip("/") + "/?view=supervision")
         expect(page.get_by_test_id("received-count")).to_have_text("10")
         page.evaluate("document.fonts.ready")
         images["first"] = shot(page.locator(".manifest"))
