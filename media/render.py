@@ -4,7 +4,9 @@ python media/render.py http://127.0.0.1:8789 artifacts/sql
 Requires Playwright Chromium, Pillow, numpy, opencv-python and imageio-ffmpeg.
 """
 import argparse
+import hashlib
 import io
+import json
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
@@ -246,3 +248,6 @@ if __name__=="__main__":
         recorded=capture(target.url,Path(work))
     red,green=evidence(target.trx)
     render(scenes(recorded,red,green))
+    # Bind the count shown on the final frame to the distributed MP4.
+    provenance = {"shown": green, "sha256": hashlib.sha256(OUTPUT.read_bytes()).hexdigest()}
+    OUTPUT.with_suffix(".evidencia.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
