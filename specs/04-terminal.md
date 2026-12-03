@@ -13,6 +13,7 @@ La persona que recibe la mercancía abre la cámara del móvil. El supervisor se
 | Q5 | Leer MD-011 por cámara, registrarlo y repetir el envío. Probar también un daño sin nota. | Una señal breve al reconocer el QR, una más larga tras el alta y dos breves en el duplicado. El rechazo conserva el mensaje de error y omite la señal de alta. | [Recorrido del terminal](../qa/Browser/BrowserJourney.cs) |
 | Q6 | Abrir las etiquetas desde supervisión, desde el emparejamiento y desde el terminal. | En una recepción nueva se pueden mostrar MD-011 para un alta y MD-001 para un duplicado, y elegir el resto del manifiesto. En un único móvil, elegir un ejemplo devuelve el foco al código y mantiene el contador en diez hasta confirmar. | [Recorrido de emparejamiento y terminal](../qa/Browser/BrowserJourney.cs) |
 | Q7 | Recorrer Turno, Supervisión y Terminal con el teclado. | La cabecera identifica los tres puestos dentro del mismo marco y marca solo el actual. El foco es visible y el marco se conserva al reducir el movimiento. | [Navegación entre puestos](../qa/Browser/BrowserJourney.cs) |
+| Q8 | Enlazar un móvil desde una etiqueta del manifiesto, la portada o la diapositiva «Un bulto, dos lecturas». | El móvil solicita la cámara de la recepción enlazada y permite reintentar o escribir el código si se deniega. Cerrar el diálogo devuelve a la etiqueta elegida. El inventario cambia al confirmar. | [Recorrido de navegador](../qa/Browser/BrowserJourney.cs) |
 
 ## Plan y tareas
 
@@ -33,3 +34,6 @@ Angular comparte el servicio de sesión entre los dos puestos. La lectura de cá
 | QR-11 | Aceptación · [recorrido](../qa/Browser/BrowserJourney.cs) | Decodificar las etiquetas de ejemplo y verificar el recorrido en un dispositivo, el foco y el estado de la recepción. | QR-10 | Q6 |
 | QR-12 | Interfaz · [cabecera](../web/src/app.html) | Destacar los tres puestos y conservar un indicador de selección y otro de foco en pantallas pequeñas y grandes. | QR-04 | Q7 |
 | QR-13 | Aceptación · [recorrido](../qa/Browser/BrowserJourney.cs) | Activar cada puesto con el teclado y verificar la vista, el puesto actual y la sesión. | QR-12 | Q7 |
+| QR-14 | Interfaz · [panel de enlace](../web/src/pair-panel.ts) | Abrir el lector desde la etiqueta conservando la recepción y el bulto. | QR-02, QR-03, PU-12 | Q8 |
+| QR-15 | Coordinación · [presentación](../presentacion/index.html) | Mostrar el mismo emparejamiento desde la diapositiva de la etiqueta. | QR-14 | Q8 |
+| QR-16 | Aceptación · [navegador](../qa/Browser/BrowserJourney.cs) | Decodificar el QR de enlace, abrir el móvil y verificar la lectura y el retorno. | QR-14, QR-15 | Q8 |

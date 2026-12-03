@@ -33,11 +33,28 @@ $('prev').onclick = () => go(-1);
 $('next').onclick = () => go(1);
 window.addEventListener('hashchange', show);
 window.addEventListener('keydown', e => {
-  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  if ($('pair-dialog').open || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.key === 'ArrowLeft') go(-1);
   if (e.key === 'ArrowRight') go(1);
 });
 show();
+
+$('link-terminal').onclick = () => {
+  const frame = $('pair-panel');
+  if (!frame.hasAttribute('src')) frame.src = '/?view=enlazar';
+  $('pair-dialog').showModal();
+};
+$('pair-panel').addEventListener('load', () => {
+  $('pair-panel').contentDocument?.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && $('pair-dialog').open) {
+      event.preventDefault();
+      $('pair-dialog').close();
+    }
+  });
+});
+if (location.hash === '#caso' && new URLSearchParams(location.search).get('enlazar') === '1') {
+  $('link-terminal').click();
+}
 
 $('race-shift').onclick = async () => {
   const button = $('race-shift');
