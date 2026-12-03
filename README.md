@@ -17,10 +17,12 @@ Para ver cómo se acota el trabajo de un agente, abre el [mapa de especificacion
 ### Del turno al bulto
 
 1. Abre la recepción de REC-042 en el ordenador. Tu recepción empieza con diez bultos identificados de doce previstos. Puedes consultar el manifiesto, buscar una referencia y ver sus lecturas.
-2. Pulsa **Conectar móvil** y abre el enlace del QR desde la cámara del teléfono. En el ordenador abre **Ver etiquetas QR**. Desde el terminal web, escanea **MD-011** y observa el cambio en el plano de carga.
+2. Pulsa **Conectar móvil** y abre el enlace del QR desde la cámara del teléfono. En ese mismo diálogo del ordenador pulsa **Mostrar QR de prueba**. Escanea **MD-011** con el terminal y confirma el alta para ver el cambio en el plano de carga. Las etiquetas también están en **QR de prueba**, junto a **Conectar móvil**.
 3. Vuelve a leer la etiqueta. El terminal reconoce el reintento y el contador permanece en once. Registra **MD-012** como dañado con una nota, revisa el historial y cierra la entrega.
 
-La cámara emite un pitido y una vibración breves al reconocer la etiqueta. Al guardar, un pulso más largo confirma el alta y dos cortos indican un duplicado. El mensaje en pantalla confirma el resultado en todos los dispositivos. Desde un solo dispositivo puedes alternar **Supervisión** y **Terminal** e introducir la referencia a mano. En la presentación también puedes [lanzar veinte lecturas simultáneas](https://muelle-doce.gastry.es/presentacion/#concurrencia) sobre una sesión independiente.
+La cámara emite un pitido y una vibración breves al reconocer la etiqueta. Al guardar, un pulso más largo confirma el alta y dos cortos indican un duplicado. El mensaje en pantalla confirma el resultado en todos los dispositivos.
+
+Con un solo teléfono, abre el [terminal](https://muelle-doce.gastry.es/?view=operario) y pulsa **Probar con una etiqueta de ejemplo**. Elige **Probar un alta** o **Probar un duplicado** y pulsa **Usar … en el terminal**. El formulario te deja revisar el código y confirmar con **Registrar bulto**. En la presentación también puedes [lanzar veinte lecturas simultáneas](https://muelle-doce.gastry.es/presentacion/#concurrencia) sobre una sesión independiente.
 
 ## Qué hace cada tecnología
 
