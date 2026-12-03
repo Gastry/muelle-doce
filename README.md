@@ -1,6 +1,8 @@
 # Muelle Doce
 
-Prueba técnica de logística de Juan Mauricio Piano Monzó. A las 09:00 un camión sigue descargando en el muelle A. Hay siete citas, tres muelles y una zona de frío. Desde el navegador puedes reorganizar el turno, justificar la decisión y bajar hasta la recepción de un bulto con la cámara del móvil. La aplicación combina Angular, una API REST en C# y ASP.NET Core, y persistencia en Microsoft SQL Server.
+Soy Juan Mauricio Piano Monzó. Preparé esta demo para el equipo de desarrollo de **Improving Logistics & Consulting** después de nuestra conversación sobre .NET y SQL Server. Para enseñaros cómo trabajo con agentes de IA elegí una regla que podéis comprobar vosotros mismos. Si dos personas escanean el mismo bulto a la vez, solo debe quedar una entrada en el historial. [Probar las lecturas simultáneas](https://muelle-doce.gastry.es/presentacion/#concurrencia)
+
+A las 09:00 un camión sigue descargando en el muelle A. Hay siete citas, tres muelles y una zona de frío. Desde el navegador puedes reorganizar el turno, justificar la decisión y bajar hasta la recepción de un bulto con la cámara del móvil. La aplicación combina Angular, una API REST en C# y ASP.NET Core, y persistencia en Microsoft SQL Server.
 
 **[Tomar el turno](https://muelle-doce.gastry.es/?view=turno) · [Ver el vídeo del turno](https://muelle-doce.gastry.es/media/turno.mp4) · [Presentación interactiva](https://muelle-doce.gastry.es/presentacion/) · [Descargar las diapositivas](https://muelle-doce.gastry.es/presentacion/muelle-doce.pdf)**
 

@@ -2,6 +2,8 @@
 
 Una sesión ficticia agrupa la recepción REC-042 y su [turno de siete citas](TURNO.md). El supervisor comparte un enlace de sesión con los operarios. Cada visitante puede abrir otra recepción aislada. El [acuerdo de agentes](AGENTS.md) asigna los cambios de contrato y la [guía de aceptación](qa/README.md) explica cómo verificar ambos entornos.
 
+La cabecera identifica a Juan Mauricio Piano Monzó como autor de la demo para Improving Logistics & Consulting. La dedicatoria es común a los tres puestos. La [ficha de publicación](specs/08-publicacion.md) recoge su comprobación en la entrega de entrevista.
+
 ## Operaciones HTTP
 
 | Método y recurso | Entrada | Resultado |

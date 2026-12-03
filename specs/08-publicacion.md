@@ -10,6 +10,7 @@ El responsable de la demo quiere identificar el código de la imagen, limitar qu
 | P2 | Inspeccionar los recursos de la demo. | Container Apps usa el perfil de consumo de cero a una réplica. Azure SQL está en modalidad gratuita con pausa al agotar el límite. La API y GitHub tienen identidades distintas. | [Configuración registrada](../deploy/azure/README.md#recursos-de-la-demo) |
 | P3 | Conectar la identidad de la API a la base dedicada por la red autorizada. | La identidad puede usar la base de la demo y aplicar las migraciones. Se retira la regla temporal de inicialización. | Verificado en MuelleDoce con identidad administrada, reglas de salida por base y retirada de la regla temporal. [Permisos SQL](../deploy/azure/usuario-api.sql) |
 | P4 | Publicar el digest en Azure y crear una recepción por HTTPS. | La revisión lista corresponde a la imagen. La API anuncia SQL Server y SignalR. El alta y la lectura posterior devuelven el mismo identificador. | [Ejecución completa y prueba de persistencia](https://github.com/Gastry/muelle-doce/actions/runs/47141759812/attempts/2). |
+| P5 | Abrir la demo o su presentación desde el enlace de entrevista. | La cabecera, la portada, el PDF y el README identifican a Juan Mauricio Piano Monzó y a Improving Logistics & Consulting. | [Cabecera](../web/src/app.html) · [Portada](../presentacion/index.html) · [PDF](../presentacion/muelle-doce.pdf) |
 
 ## Plan y tareas
 
@@ -24,5 +25,7 @@ El responsable de la demo quiere identificar el código de la imagen, limitar qu
 | PU-07 | Coordinación · [primera conexión](../deploy/azure/README.md#primera-conexión) | Retirar y comprobar la ausencia de la regla temporal de administración. | PU-06 | P3 |
 | PU-08 | Coordinación · [ingreso HTTPS](../deploy/azure/README.md#primera-conexión) | Habilitar el ingreso de la aplicación con destino al puerto 8080. | PU-02, PU-06 | P4 |
 | PU-09 | Coordinación · [despliegue](../.github/workflows/azure.yml) | Desplegar por digest y guardar el resultado de crear y releer una recepción por HTTPS. | PU-01, PU-04, PU-07, PU-08 | P4 |
+| PU-10 | Interfaz · [cabecera](../web/src/app.html) | Firmar la demo con una dedicatoria compartida entre los tres puestos. | PU-09 | P5 |
+| PU-11 | Coordinación · [presentación](../presentacion/index.html) | Personalizar la portada y el README, exportar el PDF y comprobar la entrega publicada. | PU-10 | P5 |
 
 El enlace de entrevista conserva el dominio del portfolio. Su API y las notificaciones SignalR se sirven desde Azure Container Apps. [Demo en Azure](https://muelle-doce.gastry.es/?view=turno) · [Capacidades del despliegue](https://muelle-doce.gastry.es/api/capabilities)
