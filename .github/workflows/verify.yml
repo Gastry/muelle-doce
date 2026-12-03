@@ -16,18 +16,21 @@ jobs:
         run: |
           python tools/check_guard.py
           python tools/audit_scopes.py
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
       - name: Arrancar Angular, ASP.NET Core y SQL Server
         run: docker compose up -d --build web
       - name: Aceptación por HTTP contra la imagen integrada
         run: |
           mkdir -p artifacts
           curl --retry 25 --retry-all-errors --retry-delay 2 --max-time 3 -fsS http://localhost:8080/api/capabilities
-          python qa/contract.py --base http://localhost:8080 --json artifacts/contrato.json
+          dotnet test qa/Contract -c Release --logger 'trx;LogFileName=contrato.trx' --results-directory artifacts
       - name: Dos navegadores y una cámara virtual
         run: |
-          python -m pip install -r qa/requirements.txt
-          python -m playwright install --with-deps chromium
-          python qa/browser.py --base http://localhost:8080 --json artifacts/navegador.json
+          dotnet build qa/Browser -c Release
+          pwsh qa/Browser/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
+          dotnet run --no-build -c Release --project qa/Browser -- --base http://localhost:8080 --presentacion --json artifacts/navegador.json
       - name: Guardar resultados
         if: always()
         uses: actions/upload-artifact@v4

@@ -1,6 +1,6 @@
 # Muelle Doce
 
-Una recepción de doce bultos, un supervisor y dos operarios que pueden escanear la misma caja al mismo tiempo. Prueba técnica ficticia de desarrollo web para el portfolio de Juan Mauricio Piano Monzó.
+Una recepción de doce bultos, un supervisor y dos operarios que pueden escanear la misma caja al mismo tiempo. Prueba técnica de Juan Mauricio Piano Monzó con Angular, una API REST en C# y ASP.NET Core, y persistencia en SQL Server.
 
 **[Abrir la aplicación](https://muelle-doce.gastry.es/) · [Ver el vídeo de 43 segundos](https://muelle-doce.gastry.es/media/recorrido.mp4) · [Recorrer la presentación técnica](https://muelle-doce.gastry.es/presentacion/) · [Consultar la ejecución con SQL Server](https://github.com/Gastry/muelle-doce/actions/runs/47117611648)**
 
@@ -48,7 +48,7 @@ La [ejecución de referencia](https://github.com/Gastry/muelle-doce/actions/runs
 | [Respuesta perdida](https://github.com/Gastry/muelle-doce/blob/21dd1e0/server/Tests/ReceptionHttpTests.cs#L118) | Reenviar una lectura recupera los bultos y fechas ya guardados. |
 | [Trazabilidad inicial](https://github.com/Gastry/muelle-doce/blob/21dd1e0/server/Tests/ReceptionHttpTests.cs#L38) | Cada bulto recibido tiene un evento de lectura con su código y su fecha. |
 
-El [arnés independiente](qa/) prueba el contrato por HTTP. Su recorrido de navegador decodifica el QR visible y entrega la etiqueta de la aplicación a una cámara virtual de Chromium. Un navegador separado verifica el progreso de la recepción. Hay un recorrido adicional de entrada manual en WebKit a tamaño tablet.
+El [arnés independiente en C#](qa/) comprueba el contrato por HTTP con xUnit. Su recorrido con Playwright para .NET decodifica el QR visible y entrega la etiqueta de la aplicación a una cámara virtual de Chromium. Un navegador separado verifica el progreso de la recepción. Hay un recorrido adicional de entrada manual en WebKit a tamaño tablet.
 
 ## Ejecución local
 
@@ -63,7 +63,7 @@ Abre [la aplicación local](http://localhost:8080/), [la presentación](http://l
 ```sh
 python tools/check_guard.py
 python tools/audit_scopes.py
-python qa/contract.py --base http://localhost:8080
+dotnet test qa/Contract
 ```
 
 Para las pruebas de dominio basta con `dotnet test server/Tests --filter Category=Domain` con el SDK .NET 10. Para ejecutar la suite completa, configura `ConnectionStrings__Recepciones` con una base SQL Server de pruebas accesible desde el proceso y ejecuta `dotnet test server/Tests`. La [CI SQL](.github/workflows/sql.yml) documenta el arranque desde cero. El [arnés de navegador](qa/README.md) documenta las dependencias de Playwright.
