@@ -2,7 +2,9 @@
 
 Una sesión ficticia agrupa la recepción REC-042 y su [turno de siete citas](TURNO.md). El supervisor comparte un enlace de sesión con los operarios. Cada visitante puede abrir otra recepción aislada. El [acuerdo de agentes](AGENTS.md) asigna los cambios de contrato y la [guía de aceptación](qa/README.md) explica cómo verificar ambos entornos.
 
-La cabecera identifica a Juan Mauricio Piano Monzó como autor de la demo para Improving Logistics & Consulting. La dedicatoria es común a los tres puestos. La [ficha de publicación](specs/08-publicacion.md) recoge su comprobación en la entrega de entrevista.
+La cabecera identifica a Juan Mauricio Piano Monzó como autor de la demo para Improving Logistics & Consulting. La dedicatoria es común a los tres puestos. La [ficha de publicación](specs/08-publicacion.md) recoge su comprobación en la web publicada.
+
+La raíz del dominio presenta la guía de la demo antes de abrir una sesión. El visitante puede enviar dos lecturas concurrentes de MD-011 desde la guía y contrastar las dos respuestas con una consulta posterior del historial. Cada ensayo usa una recepción independiente. Los enlaces de sesión y los de los tres puestos siguen abriendo directamente la operación elegida.
 
 ## Operaciones HTTP
 

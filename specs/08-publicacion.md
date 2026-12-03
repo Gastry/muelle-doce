@@ -10,7 +10,8 @@ El responsable de la demo quiere identificar el código de la imagen, limitar qu
 | P2 | Inspeccionar los recursos de la demo. | Container Apps usa el perfil de consumo de cero a una réplica. Azure SQL está en modalidad gratuita con pausa al agotar el límite. La API y GitHub tienen identidades distintas. | [Configuración registrada](../deploy/azure/README.md#recursos-de-la-demo) |
 | P3 | Conectar la identidad de la API a la base dedicada por la red autorizada. | La identidad puede usar la base de la demo y aplicar las migraciones. Se retira la regla temporal de inicialización. | Verificado en MuelleDoce con identidad administrada, reglas de salida por base y retirada de la regla temporal. [Permisos SQL](../deploy/azure/usuario-api.sql) |
 | P4 | Publicar el digest en Azure y crear una recepción por HTTPS. | La revisión lista corresponde a la imagen. La API anuncia SQL Server y SignalR. El alta y la lectura posterior devuelven el mismo identificador. | [Ejecución completa y prueba de persistencia](https://github.com/Gastry/muelle-doce/actions/runs/47141759812/attempts/2). |
-| P5 | Abrir la demo o su presentación desde el enlace de entrevista. | La cabecera, la portada, el PDF y el README identifican a Juan Mauricio Piano Monzó y a Improving Logistics & Consulting. | [Cabecera](../web/src/app.html) · [Portada](../presentacion/index.html) · [PDF](../presentacion/muelle-doce.pdf) |
+| P5 | Abrir la demo o su presentación desde el enlace compartido. | La cabecera, la portada, el PDF y el README identifican a Juan Mauricio Piano Monzó y a Improving Logistics & Consulting. | [Cabecera](../web/src/app.html) · [Portada](../presentacion/index.html) · [PDF](../presentacion/muelle-doce.pdf) |
+| P6 | Entrar por la raíz y probar la demo sin acompañamiento. | La guía permite ejecutar dos lecturas, consultar el movimiento guardado y abrir los tres puestos. Las tarjetas explican las tecnologías y enlazan las reglas, el fallo detectado por un agente y las pruebas de CI. | [Guía](../web/src/guide/guide.html) · [Recorrido de aceptación](../qa/Browser/BrowserJourney.cs) |
 
 ## Plan y tareas
 
@@ -27,5 +28,7 @@ El responsable de la demo quiere identificar el código de la imagen, limitar qu
 | PU-09 | Coordinación · [despliegue](../.github/workflows/azure.yml) | Desplegar por digest y guardar el resultado de crear y releer una recepción por HTTPS. | PU-01, PU-04, PU-07, PU-08 | P4 |
 | PU-10 | Interfaz · [cabecera](../web/src/app.html) | Firmar la demo con una dedicatoria compartida entre los tres puestos. | PU-09 | P5 |
 | PU-11 | Coordinación · [presentación](../presentacion/index.html) | Personalizar la portada y el README, exportar el PDF y comprobar la entrega publicada. | PU-10 | P5 |
+| PU-12 | Interfaz · [guía](../web/src/guide/guide.html) | Explicar operaciones, desarrollo asistido y tecnologías en la web. Conectar el ensayo con la API y su historial. | PU-10, QR-12 | P6 |
+| PU-13 | Aceptación · [navegador](../qa/Browser/BrowserJourney.cs) | Comprobar la entrada, los destinos de las tarjetas, el ensayo y el acceso directo a una recepción. | PU-12 | P6 |
 
-El enlace de entrevista conserva el dominio del portfolio. Su API y las notificaciones SignalR se sirven desde Azure Container Apps. [Demo en Azure](https://muelle-doce.gastry.es/?view=turno) · [Capacidades del despliegue](https://muelle-doce.gastry.es/api/capabilities)
+El enlace compartido conserva el dominio del portfolio. Su API y las notificaciones SignalR se sirven desde Azure Container Apps. [Demo en Azure](https://muelle-doce.gastry.es/) · [Capacidades del despliegue](https://muelle-doce.gastry.es/api/capabilities)

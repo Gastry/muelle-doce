@@ -4,13 +4,15 @@ Soy Juan Mauricio Piano Monzó. Preparé esta demo para el equipo de desarrollo 
 
 A las 09:00 un camión sigue descargando en el muelle A. Hay siete citas, tres muelles y una zona de frío. Desde el navegador puedes reorganizar el turno, justificar la decisión y bajar hasta la recepción de un bulto con la cámara del móvil. La aplicación combina Angular, una API REST en C# y ASP.NET Core, y persistencia en Microsoft SQL Server.
 
-**[Tomar el turno](https://muelle-doce.gastry.es/?view=turno) · [Ver el vídeo del turno](https://muelle-doce.gastry.es/media/turno.mp4) · [Presentación interactiva](https://muelle-doce.gastry.es/presentacion/) · [Descargar las diapositivas](https://muelle-doce.gastry.es/presentacion/muelle-doce.pdf)**
+**[Explorar la demo y probar el doble escaneo](https://muelle-doce.gastry.es/) · [Tomar el turno](https://muelle-doce.gastry.es/?view=turno) · [Ver el vídeo del turno](https://muelle-doce.gastry.es/media/turno.mp4) · [Presentación interactiva](https://muelle-doce.gastry.es/presentacion/) · [Descargar las diapositivas](https://muelle-doce.gastry.es/presentacion/muelle-doce.pdf)**
 
 Para ver cómo se acota el trabajo de un agente, abre el [mapa de especificaciones y tareas](specs/README.md). El caso de las [veinte lecturas de una etiqueta](specs/02-lecturas.md) enlaza la regla de negocio, la tarea de concurrencia y la prueba en SQL Server. Los contratos completos están en [recepción y escaneo](SPEC.md) y [planificación](TURNO.md).
 
 ![Agenda real del turno con citas distribuidas entre los muelles de ambiente y de frío](presentacion/turno-portada.webp)
 
 ## Pruébalo en noventa segundos
+
+En la [guía de la demo](https://muelle-doce.gastry.es/) pulsa **Enviar dos lecturas**. La web abre una recepción independiente, envía dos peticiones reales y consulta el historial guardado. Puedes abrir esa recepción, recorrer los puestos y consultar las tarjetas de [desarrollo con IA](https://muelle-doce.gastry.es/#agentes) y [tecnologías](https://muelle-doce.gastry.es/#tecnologias).
 
 El selector **Cambiar de puesto** de la cabecera reúne las tres vistas de tu sesión. Desde **Turno** planificas las descargas, en **Supervisión** ves llegar los bultos y desde **Terminal** escaneas sus etiquetas.
 
@@ -48,7 +50,7 @@ Con un solo teléfono, abre el [terminal](https://muelle-doce.gastry.es/?view=op
 
 **La demo pública en Azure** sirve Angular, ASP.NET Core y SignalR desde la misma imagen Docker. El planificador C# calcula cada propuesta y Azure SQL Database conserva los bultos, las incidencias y las decisiones. El dominio de la demo reenvía HTTP y WebSocket a Container Apps. [Capacidades en vivo](https://muelle-doce.gastry.es/api/capabilities) · [Origen de Azure](https://ca-muelle-doce-demo.redwater-e2e84c39.northeurope.azurecontainerapps.io/?view=turno)
 
-Para este turno finito, el [compilador de escenarios](deploy/ScenarioCompiler/Program.cs) recorre todas las agendas alcanzables llamando al planificador C#. Verifica las referencias y duraciones, la compatibilidad con el muelle, la ausencia de solapes y las métricas de cada transición. El adaptador público consulta el catálogo generado y registra solo las decisiones confirmadas. Docker calcula cada plan bajo demanda en C#.
+Para este turno finito, el [compilador de escenarios](deploy/ScenarioCompiler/Program.cs) recorre todas las agendas alcanzables llamando al planificador C#. Verifica las referencias y duraciones, la compatibilidad con el muelle, la ausencia de solapes y las métricas de cada transición. El adaptador local de Wrangler consulta el catálogo generado. En Azure y en Docker, la API calcula cada plan bajo demanda en C#.
 
 ### Decisiones de diseño y guías de Microsoft
 
@@ -96,7 +98,7 @@ Requiere Docker Compose y soporte para el contenedor Linux x86-64 de SQL Server.
 docker compose up --build -d
 ```
 
-Abre el [centro de operaciones local](http://localhost:8080/?view=turno), la [recepción](http://localhost:8080/), la [presentación](http://localhost:8080/presentacion/) o el [documento OpenAPI](http://localhost:8080/openapi/v1.json). Compose crea la base `MuelleDoce` en SQL Server 2022 Developer y guarda sus datos en el volumen `datos`. Solo expone el servicio web en el puerto 8080 de la interfaz local. La demo pública ofrece HTTPS para probar la cámara desde un teléfono.
+Abre el [centro de operaciones local](http://localhost:8080/?view=turno), la [recepción](http://localhost:8080/?view=supervision), la [presentación](http://localhost:8080/presentacion/) o el [documento OpenAPI](http://localhost:8080/openapi/v1.json). Compose crea la base `MuelleDoce` en SQL Server 2022 Developer y guarda sus datos en el volumen `datos`. Solo expone el servicio web en el puerto 8080 de la interfaz local. La demo pública ofrece HTTPS para probar la cámara desde un teléfono.
 
 ```sh
 python tools/check_guard.py
