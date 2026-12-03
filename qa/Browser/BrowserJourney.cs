@@ -9,7 +9,7 @@ using static Microsoft.Playwright.Assertions;
 
 namespace MuelleDoce.Acceptance;
 
-internal sealed class BrowserJourney(JourneyOptions options)
+internal sealed partial class BrowserJourney(JourneyOptions options)
 {
     private readonly List<string> checks = [];
     private readonly ConcurrentQueue<string> errors = new();
@@ -81,6 +81,7 @@ internal sealed class BrowserJourney(JourneyOptions options)
         }
         finally { File.Delete(camera); }
 
+        await ShiftJourney(browser);
         if (options.Presentation) await Presentation(supervisor);
         if (options.WebKit) await Tablet(playwright);
         Require(errors.IsEmpty, string.Join(Environment.NewLine, errors));

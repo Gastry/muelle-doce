@@ -5,7 +5,7 @@ using Xunit;
 
 namespace MuelleDoce.Acceptance;
 
-public sealed record Response(HttpStatusCode Status, JsonElement Body);
+public sealed record Response(HttpStatusCode Status, JsonElement Body, string? ETag, string? MediaType);
 
 // This client exercises only the published HTTP and JSON contract.
 public sealed class ReceptionClient : IDisposable
@@ -20,16 +20,18 @@ public sealed class ReceptionClient : IDisposable
         http.DefaultRequestHeaders.UserAgent.ParseAdd("MuelleDoce-Acceptance/1.0 (+https://github.com/Gastry/muelle-doce)");
     }
 
-    public async Task<Response> Send(HttpMethod method, string path, object? body = null)
+    public async Task<Response> Send(HttpMethod method, string path, object? body = null, string? ifMatch = null)
     {
         using var request = new HttpRequestMessage(method, path);
         if (body is not null) request.Content = JsonContent.Create(body);
+        if (ifMatch is not null) request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
         using var response = await http.SendAsync(request);
         var content = await response.Content.ReadAsStringAsync();
         try
         {
             using var json = JsonDocument.Parse(content);
-            return new(response.StatusCode, json.RootElement.Clone());
+            return new(response.StatusCode, json.RootElement.Clone(), response.Headers.ETag?.ToString(),
+                response.Content.Headers.ContentType?.MediaType);
         }
         catch (JsonException cause)
         {
