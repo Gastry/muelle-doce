@@ -5,33 +5,36 @@
       Muelle Doce
       <span>.</span>
     </a>
-    <nav class="modes" aria-label="Puesto de trabajo">
-      <button
-        type="button"
-        data-testid="shift-open"
-        [attr.aria-current]="view() === 'turno' ? 'page' : null"
-        [disabled]="busy()"
-        (click)="changeView('turno')"
-      >
-        Turno
-      </button>
-      <button
-        type="button"
-        [attr.aria-current]="view() === 'supervision' ? 'page' : null"
-        [disabled]="busy()"
-        (click)="changeView('supervision')"
-      >
-        Supervisión
-      </button>
-      <button
-        type="button"
-        data-testid="operator-open"
-        [attr.aria-current]="view() === 'operario' ? 'page' : null"
-        [disabled]="busy()"
-        (click)="changeView('operario')"
-      >
-        Terminal
-      </button>
+    <nav class="modes" aria-labelledby="workstation-label">
+      <span class="modes-label" id="workstation-label">Cambiar de puesto</span>
+      <div class="mode-buttons">
+        <button
+          type="button"
+          data-testid="shift-open"
+          [attr.aria-current]="view() === 'turno' ? 'page' : null"
+          [disabled]="busy()"
+          (click)="changeView('turno')"
+        >
+          Turno
+        </button>
+        <button
+          type="button"
+          [attr.aria-current]="view() === 'supervision' ? 'page' : null"
+          [disabled]="busy()"
+          (click)="changeView('supervision')"
+        >
+          Supervisión
+        </button>
+        <button
+          type="button"
+          data-testid="operator-open"
+          [attr.aria-current]="view() === 'operario' ? 'page' : null"
+          [disabled]="busy()"
+          (click)="changeView('operario')"
+        >
+          Terminal
+        </button>
+      </div>
     </nav>
     <div class="links">
       <a href="/presentacion/">Cómo se hizo</a>
