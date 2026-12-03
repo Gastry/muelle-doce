@@ -115,6 +115,13 @@ export default {
         reply.headers.set("Cache-Control", "no-store, no-transform");
         return reply;
       }
+      if (url.pathname.startsWith("/presentacion/")) {
+        // The slides, images and PDF keep their public filenames across releases.
+        const origin = await fetch(upstream, { cache: "no-store" });
+        const reply = new Response(origin.body, origin);
+        reply.headers.set("Cache-Control", "no-cache");
+        return reply;
+      }
       return fetch(upstream);
     }
     if (url.pathname === "/api/capabilities")
