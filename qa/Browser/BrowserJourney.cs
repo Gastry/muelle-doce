@@ -200,6 +200,59 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
         await Expect(page.Locator("#events")).ToHaveTextAsync("1");
         await Photo(page, "presentacion-concurrencia.png");
         Verified("La presentación ejecuta veinte lecturas y muestra un solo evento");
+        var firstSession = await RaceInPresentation(page);
+        var secondSession = await RaceInPresentation(page);
+        Require(firstSession != secondSession, "Los dos intentos de la presentación comparten una sesión.");
+        Verified("Dos ensayos de la presentación abren agendas distintas con una decisión ganadora cada una");
+    }
+
+    private async Task<Guid> RaceInPresentation(IPage page)
+    {
+        await page.GotoAsync(new Uri(options.Site, "/presentacion/#supervisores").AbsoluteUri, Navigation);
+        var decisions = new ConcurrentQueue<IResponse>();
+        void Observe(object? _, IResponse response)
+        {
+            if (response.Request.Method == "POST" && response.Url.EndsWith("/shift/decisions", StringComparison.Ordinal))
+                decisions.Enqueue(response);
+        }
+        var log = page.Locator("#race-log");
+        page.Response += Observe;
+        try
+        {
+            await page.GetByRole(AriaRole.Button, new() { Name = "Confirmar los dos planes" }).ClickAsync();
+            await Expect(log).ToBeVisibleAsync(new() { Timeout = 20_000 });
+        }
+        finally { page.Response -= Observe; }
+        var replies = decisions.ToArray();
+        Require(replies.Select(x => x.Status).Order().SequenceEqual([200, 412]),
+            "El experimento debe recibir un HTTP 200 y un HTTP 412 reales.");
+        var linked = new Uri(options.Site, (await log.GetAttributeAsync("href"))!);
+        var query = System.Web.HttpUtility.ParseQueryString(linked.Query);
+        Require(query["view"] == "turno" && linked.GetLeftPart(UriPartial.Authority) == options.Site.GetLeftPart(UriPartial.Authority),
+            "El enlace de resultados no apunta a la agenda de la demo.");
+        Require(Guid.TryParse(query["session"], out var key), "Falta la sesión del experimento en el enlace.");
+        var resource = new Uri(options.Site, $"/api/sessions/{key}/shift");
+        foreach (var response in replies)
+        {
+            Require(response.Url == resource.AbsoluteUri + "/decisions"
+                && await response.Request.HeaderValueAsync("if-match") == "\"1\"",
+                "Las dos decisiones deben referirse al mismo turno y revisión.");
+            var strategy = (string)JsonNode.Parse(response.Request.PostData!)!["strategy"]!;
+            await Expect(page.Locator("#" + strategy + "-status")).ToHaveTextAsync("HTTP " + response.Status);
+        }
+        await Expect(page.Locator("#shift-result")).ToContainTextAsync("1 decisión guardada");
+        var winner = JsonNode.Parse(replies.Single(x => x.Status == 200).Request.PostData!)!;
+        await log.ClickAsync();
+        await Expect(page.GetByTestId("shift-revision")).ToHaveTextAsync("2");
+        var current = System.Web.HttpUtility.ParseQueryString(new Uri(page.Url).Query);
+        Require(current["session"] == key.ToString() && current["view"] == "turno",
+            "La agenda abierta no corresponde a la sesión del experimento.");
+        var state = await ReadShift(page.Context.APIRequest, resource);
+        var eventLog = state["history"]!.AsArray();
+        Require(eventLog.Count == 1 && (string?)eventLog[0]!["strategy"] == (string?)winner["strategy"]
+            && (string?)eventLog[0]!["reason"] == (string?)winner["reason"], "La agenda enlazada no conserva la decisión ganadora.");
+        await Expect(page.GetByTestId("shift-history")).ToContainTextAsync((string)winner["reason"]!);
+        return key;
     }
 
     private async Task Tablet(IPlaywright playwright)

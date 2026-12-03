@@ -28,6 +28,8 @@ Dos contextos de navegador abren la supervisión y el terminal. El recorrido dec
 
 El recorrido abre después el centro de operaciones en escritorio y tablet con una sesión compartida. Ambos comparan alternativas. El primero confirma con el teclado y el segundo recibe el conflicto HTTP 412 al confirmar su borrador antiguo. Tras volver a simular y confirmar, el escritorio recarga las dos decisiones y su orden.
 
+El arnés descarga el CSV desde esa agenda y lee sus campos. Comprueba el nombre del archivo, la codificación, las dos revisiones y un motivo con signo inicial, punto y coma y comillas.
+
 - `--screenshots CARPETA` guarda capturas del recorrido.
 - `--webkit` añade la entrada manual con dimensiones de tablet. Instala el motor con `pwsh qa/Browser/bin/Release/net10.0/playwright.ps1 install webkit`.
-- `--presentacion` comprueba el experimento de veinte lecturas y verifica una sola alta y un único evento de la etiqueta.
+- `--presentacion` comprueba el experimento de veinte lecturas y el de dos supervisores. En este último captura los HTTP 200 y 412, abre el enlace al turno y contrasta el motivo ganador con el historial. Repite el ensayo para verificar el aislamiento de las agendas.
