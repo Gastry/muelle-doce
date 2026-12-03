@@ -19,7 +19,7 @@ class API:
 
     def call(self, method, path, body=None):
         payload = None if body is None else json.dumps(body).encode()
-        headers = {"Accept": "application/json"}
+        headers = {"Accept": "application/json", "User-Agent": "MuelleDoce-Acceptance/1.0 (+https://github.com/Gastry/muelle-doce)"}
         if payload is not None:
             headers["Content-Type"] = "application/json"
         query = request.Request(self.base + path, data=payload, method=method, headers=headers)
