@@ -14,4 +14,6 @@ Instantánea JSON camelCase: {id, reference:"REC-042", expected:12, received:10,
 
 ## Experiencia que se comprobará
 
+Decisión de revisión: el historial inicial incluye un evento de apertura y un evento scan por cada uno de los diez bultos recibidos. La marca temporal de cada lectura coincide con la del bulto. Este criterio permite comprobar el origen de la cifra 10/12 en ambas implementaciones.
+
 Interfaz Angular adaptable con vista de supervisión, búsqueda/filtrado de bultos, detalle e historial, vista de operario, emparejamiento mediante enlace/QR, etiquetas QR reales, cámara y entrada manual, incidencias y cierre. El visitante puede completar la demo desde un solo dispositivo. Navegador móvil mediante HTTPS. Datos de prueba, sin cuentas ni datos personales. La presentación web explica cada tecnología, identifica adaptaciones de alojamiento y enlaza código y pruebas reales.

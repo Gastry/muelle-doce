@@ -1,0 +1,39 @@
+name: Probar API y SQL Server
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      ConnectionStrings__Recepciones: Server=localhost,1433;Database=MuelleDoce;User Id=sa;Password=FixtureOnly_42!Disposable;TrustServerCertificate=True
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: FixtureOnly_42!Disposable
+          SQLCMDPASSWORD: FixtureOnly_42!Disposable
+        ports: [1433:1433]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -Q 'SELECT 1' -b"
+          --health-interval 5s --health-timeout 4s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: docker exec ${{ job.services.sql.id }} /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q "CREATE DATABASE MuelleDoce"
+      - name: Ejecutar la suite contra el motor real
+        run: dotnet test server/Tests -c Release --logger 'trx;LogFileName=recepcion.trx' --results-directory artifacts
+      - name: Repetir el test sobre la versión histórica
+        run: python tools/replay_history.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pruebas-sql-server
+          path: artifacts
