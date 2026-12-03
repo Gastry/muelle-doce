@@ -17,6 +17,11 @@ internal static class QrCamera
         var reader = new BarcodeReaderGeneric();
         reader.Options.PossibleFormats = [BarcodeFormat.QR_CODE];
         reader.Options.TryHarder = true;
+        var located = reader.Decode(source);
+        if (located is not null) return located.Text;
+        // The locator screenshot already crops a single, upright QR. Decode its
+        // modules directly if the general-purpose finder cannot locate them.
+        reader.Options.PureBarcode = true;
         return reader.Decode(source)?.Text
             ?? throw new InvalidDataException("La captura de la etiqueta visible no contiene un QR legible.");
     }

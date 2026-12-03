@@ -51,6 +51,7 @@ internal sealed class BrowserJourney(JourneyOptions options)
         await using var desktop = await browser.NewContextAsync(new()
         {
             ViewportSize = new() { Width = 1440, Height = 900 },
+            DeviceScaleFactor = 2,
             ReducedMotion = ReducedMotion.Reduce
         });
         var supervisor = await Page(desktop, options.Site);
@@ -107,8 +108,7 @@ internal sealed class BrowserJourney(JourneyOptions options)
     {
         await page.GetByTestId("label-open").First.ClickAsync();
         var label = page.GetByTestId("label-qr").First;
-        await Expect(label).ToBeVisibleAsync();
-        var pixels = QrCamera.ReadScreenshot(await label.ScreenshotAsync());
+        var pixels = QrCamera.ReadScreenshot(await CaptureQr(label));
         Require(QrCamera.Decode(pixels) == "MD-011", "La etiqueta visible no identifica MD-011.");
         QrCamera.WriteVideo(camera, pixels);
         Verified("El QR impreso en pantalla se decodifica como MD-011");
@@ -116,8 +116,7 @@ internal sealed class BrowserJourney(JourneyOptions options)
 
         await page.GetByTestId("pair-open").First.ClickAsync();
         var qr = page.GetByTestId("pair-qr");
-        await Expect(qr).ToBeVisibleAsync();
-        var url = new Uri(QrCamera.Decode(QrCamera.ReadScreenshot(await qr.ScreenshotAsync())));
+        var url = new Uri(QrCamera.Decode(QrCamera.ReadScreenshot(await CaptureQr(qr))));
         Require(url.GetLeftPart(UriPartial.Authority) == options.Site.GetLeftPart(UriPartial.Authority),
             "El QR de emparejamiento debe usar el origen de la demo.");
         var query = HttpUtility.ParseQueryString(url.Query);
@@ -126,6 +125,13 @@ internal sealed class BrowserJourney(JourneyOptions options)
         Verified("QR de emparejamiento válido con la sesión exclusiva");
         await page.Keyboard.PressAsync("Escape");
         return (url, key);
+    }
+
+    private static async Task<byte[]> CaptureQr(ILocator image)
+    {
+        await Expect(image).ToBeVisibleAsync();
+        await image.EvaluateAsync("img => img.decode()");
+        return await image.ScreenshotAsync(new() { Animations = ScreenshotAnimations.Disabled });
     }
 
     private async Task Scan(IPage page, ILocator count, IAPIRequestContext api, Guid key)
