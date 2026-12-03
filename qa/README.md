@@ -1,16 +1,16 @@
 # Aceptación independiente en C#
 
-El arnés prueba el sistema a través de sus entradas públicas. Los dos proyectos .NET 10 de esta carpeta se ejecutan sin importar clases del servidor.
+Los dos proyectos .NET 10 de esta carpeta prueban el sistema por HTTP y desde el navegador. Derivan sus expectativas de los contratos de [recepción](../SPEC.md) y [turno](../TURNO.md). La [suite del servidor](../server/Tests/) ejecuta por separado los casos de dominio, SQL Server y SignalR.
 
 ## Contrato de la API con xUnit
 
-Arranca la aplicación con Docker Compose y ejecuta desde la raíz:
+Arranca la aplicación según el [README](../README.md#ejecución-local) y ejecuta desde la raíz del repositorio.
 
 ```sh
 dotnet test qa/Contract -c Release --logger "trx;LogFileName=contrato.trx" --results-directory artifacts
 ```
 
-Por defecto se usa `http://localhost:8080`. La variable de entorno `MUELLE_BASE_URL` permite seleccionar otro origen. Cada escenario abre su propia recepción. El caso concurrente envía ocho lecturas y consulta el estado y el historial después de recibir las respuestas.
+Por defecto se usa `http://localhost:8080`. Para probar el despliegue público, asigna `https://muelle-doce.gastry.es` a la variable de entorno `MUELLE_BASE_URL` en la terminal que ejecuta xUnit. Cada escenario abre su propia recepción. El caso concurrente envía ocho lecturas y consulta el estado y el historial después de recibir las respuestas.
 
 `ShiftWebTests` contrasta el recurso de planificación con el contrato TURNO.md. Comprueba los cuatro retrasos admitidos, los huecos de los muelles, los tiempos de espera, el historial y la precondición If-Match. Una prueba hace competir dos confirmaciones con la misma revisión. Otra aplica cuatro extensiones de una hora y comprueba el rechazo al rebasar el límite. Para ejecutar solo este grupo añade `--filter FullyQualifiedName~ShiftWebTests`.
 
@@ -20,8 +20,8 @@ Compila el proyecto antes de instalar los navegadores. Se necesita PowerShell pa
 
 ```sh
 dotnet build qa/Browser -c Release
-pwsh qa/Browser/bin/Release/net10.0/playwright.ps1 install chromium
-dotnet run --no-build -c Release --project qa/Browser -- --base http://localhost:8080 --json artifacts/navegador.json
+pwsh qa/Browser/bin/Release/net10.0/playwright.ps1 install chromium webkit
+dotnet run --no-build -c Release --project qa/Browser -- --base http://localhost:8080 --webkit --presentacion --json artifacts/navegador.json
 ```
 
 Dos contextos de navegador abren la supervisión y el terminal. El recorrido decodifica el QR de emparejamiento y la etiqueta visible de la aplicación. La cámara virtual de Chromium entrega fotogramas de la etiqueta al lector. Se comprueban el contador del segundo dispositivo, el reintento, la incidencia con daños y el cierre. La cámara requiere HTTPS o localhost.
@@ -31,5 +31,30 @@ El recorrido abre después el centro de operaciones en escritorio y tablet con u
 El arnés descarga el CSV desde esa agenda y lee sus campos. Comprueba el nombre del archivo, la codificación, las dos revisiones y un motivo con signo inicial, punto y coma y comillas.
 
 - `--screenshots CARPETA` guarda capturas del recorrido.
-- `--webkit` añade la entrada manual con dimensiones de tablet. Instala el motor con `pwsh qa/Browser/bin/Release/net10.0/playwright.ps1 install webkit`.
+- `--webkit` añade la entrada manual en WebKit con dimensiones de tablet. El flujo anterior usa los mismos dos motores y experimentos que la CI. Para ejecutar el recorrido sobre el dominio público cambia el valor de `--base`.
 - `--presentacion` comprueba el experimento de veinte lecturas y el de dos supervisores. En este último captura los HTTP 200 y 412, abre el enlace al turno y contrasta el motivo ganador con el historial. Repite el ensayo para verificar el aislamiento de las agendas.
+
+## Resultados de GitHub Actions
+
+| Flujo | Artefacto | Contenido |
+|---|---|---|
+| [Probar API y SQL Server](../.github/workflows/sql.yml) | `pruebas-sql-server` | `recepcion.trx` contiene la suite sobre SQL Server 2022. `historial-inicial.trx` reproduce la aserción histórica que esperaba diez lecturas y encontró cero. |
+| [Verificar recepción](../.github/workflows/verify.yml) | `evidencia-recepcion` | `contrato.trx` con las pruebas HTTP, `navegador.json` con los pasos observados, `openapi.json` servido por el contenedor y `shift-v1.json` con las agendas y transiciones del planificador. |
+
+El [control documental](../tools/check_docs.py) comprueba los enlaces locales a archivos y directorios en Markdown, el inventario de métodos y rutas de las dos especificaciones y el bloque de resultados del README. El trabajo SQL contrasta las cifras de dominio e integración con el TRX. El de aceptación compara el esquema publicado con el del contenedor y contrasta las cifras HTTP, de navegador y del catálogo. La dirección del servidor OpenAPI depende del origen consultado.
+
+## Renovar la evidencia publicada
+
+1. Localiza los dos trabajos de la misma revisión con `gh run list --workflow sql.yml` y `gh run list --workflow verify.yml`. Comprueba el SHA completo de cada ejecución con `gh run view ID --json headSha` y revisa los resultados de las pruebas. Si el control documental señala un cambio legítimo en el contrato o las cifras, ambos flujos conservan los artefactos para actualizar la entrega.
+2. Desde la raíz, descarga ambos artefactos en directorios nuevos dentro de `artifacts/`. Este ejemplo reproduce las ejecuciones de la revisión `c672c1a`. Para una entrega posterior sustituye los dos identificadores, el SHA y los directorios.
+
+   ```sh
+   gh run download 47132312068 --name pruebas-sql-server --dir artifacts/c672c1a/sql
+   gh run download 47132312277 --name evidencia-recepcion --dir artifacts/c672c1a/aceptacion
+   python tools/presentation_evidence.py artifacts/c672c1a/sql --commit c672c1aa22ace161db4fb4c23b28acc76eb840c9 --run 47132312068 --acceptance artifacts/c672c1a/aceptacion --acceptance-run 47132312277
+   ```
+
+3. El generador actualiza el bloque de resultados del README, las cifras y fragmentos de C# de la presentación y la copia de OpenAPI. Si cambia un comportamiento observable, revisa también las especificaciones y los textos que explican el caso. Las ejecuciones enlazadas como ejemplos de un fallo histórico conservan su revisión original.
+4. Sirve la presentación actualizada junto con la API. Puedes reconstruir la imagen Docker con `docker compose up --build -d` o empaquetar Angular y servir el Worker con Wrangler según el [README](../README.md#despliegue). Para exportar el PDF instala Playwright para Python con `python -m pip install playwright` y `python -m playwright install chromium`. Ejecuta `python tools/export_pdf.py --base http://localhost:8080` con el origen que estés probando. El exportador ejecuta los dos experimentos y añade un enlace público a cada diapositiva. Revisa el PDF, vuelve a empaquetarlo y comprueba la presentación publicada.
+5. Si han cambiado las pantallas, el flujo o el recuento de pruebas que muestra el vídeo de recepción, vuelve a grabar el material afectado. El [recorrido de recepción](../media/render.py) se regenera, por ejemplo, con `python media/render.py http://localhost:8080 artifacts/c672c1a/sql`. Su fotograma final usa la suite del TRX descargado. El render guarda la cifra y la huella SHA-256 del MP4 en su [registro](../media/recorrido.evidencia.json). El [recorrido del turno](../media/render_turno.py) acepta el origen como único argumento. Comprueba los fotogramas finales y vuelve a empaquetar los MP4.
+6. Contrasta la entrega completa con los dos informes. Para el ejemplo anterior ejecuta `python tools/check_docs.py --sql-report artifacts/c672c1a/sql/recepcion.trx --acceptance artifacts/c672c1a/aceptacion`. El control también comprueba que la cifra del vídeo corresponde a la suite publicada y que la huella identifica el archivo distribuido.
