@@ -90,6 +90,8 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
 
     private static async Task SwitchWorkstations(IPage page)
     {
+        var banner = page.GetByRole(AriaRole.Banner);
+        await Expect(banner.GetByText("Una demo de Juan Mauricio Piano Monzó para Improving Logistics & Consulting", new() { Exact = true })).ToBeInViewportAsync();
         var navigation = page.GetByRole(AriaRole.Navigation, new() { Name = "Cambiar de puesto" });
         await Expect(navigation).ToBeInViewportAsync();
         await Expect(navigation.GetByRole(AriaRole.Button)).ToHaveCountAsync(3);
@@ -276,6 +278,10 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
 
     private async Task Presentation(IPage page)
     {
+        await page.GotoAsync(new Uri(options.Site, "/presentacion/").AbsoluteUri, Navigation);
+        var cover = page.Locator("#turno");
+        await Expect(cover.GetByText("Para Improving Logistics & Consulting", new() { Exact = true })).ToBeVisibleAsync();
+        await Expect(cover.GetByText("Juan Mauricio Piano Monzó", new() { Exact = false })).ToBeVisibleAsync();
         await page.GotoAsync(new Uri(options.Site, "/presentacion/#concurrencia").AbsoluteUri, Navigation);
         await page.GetByRole(AriaRole.Button, new() { Name = "Lanzar 20 lecturas" }).ClickAsync();
         await Expect(page.Locator("#news")).ToHaveTextAsync("1", new() { Timeout = 20_000 });
