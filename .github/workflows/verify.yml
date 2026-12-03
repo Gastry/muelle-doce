@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   acceptance:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
       MUELLE_SQL_PASSWORD: FixtureOnly_42!Disposable
