@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.SignalR;
 using MuelleDoce;
+using MuelleDoce.Shifts;
 
 var app = ReceptionApi.Build(args);
 await app.Services.GetRequiredService<ReceptionStore>().Initialize();
+await app.Services.GetRequiredService<ShiftStore>().Initialize(app.Lifetime.ApplicationStopping);
 await app.RunAsync();
 
 namespace MuelleDoce
@@ -22,6 +24,9 @@ namespace MuelleDoce
             builder.Services.AddSingleton(TimeProvider.System);
             builder.Services.AddSingleton(services =>
                 new ReceptionStore(connectionString, services.GetRequiredService<TimeProvider>()));
+            builder.Services.AddSingleton(services =>
+                new ShiftStore(connectionString, services.GetRequiredService<TimeProvider>()));
+            builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
             builder.Services.AddOpenApi();
             builder.Services.AddSignalR();
             var app = builder.Build();
@@ -30,18 +35,43 @@ namespace MuelleDoce
                 try { await next(); }
                 catch (RuleException error)
                 {
+                    if (ShiftEndpoints.IsShiftPath(http.Request.Path))
+                    {
+                        if (error.Status == 412)
+                            app.Logger.LogInformation("Precondición de turno rechazada en {TraceId}", ShiftEndpoints.TraceId(http));
+                        await ShiftEndpoints.WriteProblem(http, error.Status, error.Message);
+                        return;
+                    }
                     http.Response.StatusCode = error.Status;
                     await http.Response.WriteAsJsonAsync(new ApiError(error.Message));
                 }
                 catch (BadHttpRequestException error)
                 {
+                    if (ShiftEndpoints.IsShiftPath(http.Request.Path))
+                    {
+                        await ShiftEndpoints.WriteProblem(http, error.StatusCode, "Revisa el formato de la petición.");
+                        return;
+                    }
                     http.Response.StatusCode = error.StatusCode;
                     await http.Response.WriteAsJsonAsync(new ApiError("Revisa el formato de la petición."));
+                }
+                catch (Exception error) when (ShiftEndpoints.IsShiftPath(http.Request.Path) && !http.Response.HasStarted &&
+                                              !(error is OperationCanceledException && http.RequestAborted.IsCancellationRequested))
+                {
+                    app.Logger.LogError("Error {ErrorType} al procesar el turno en {TraceId}",
+                        error.GetType().Name, ShiftEndpoints.TraceId(http));
+                    await ShiftEndpoints.WriteProblem(http, 500, "No se pudo completar la operación del turno.");
                 }
             });
             app.UseStatusCodePages(async context =>
             {
                 var response = context.HttpContext.Response;
+                if (ShiftEndpoints.IsShiftPath(context.HttpContext.Request.Path))
+                {
+                    await ShiftEndpoints.WriteProblem(context.HttpContext, response.StatusCode,
+                        response.StatusCode == 404 ? "El recurso solicitado no existe." : "Revisa el formato de la petición.");
+                    return;
+                }
                 await response.WriteAsJsonAsync(new ApiError(response.StatusCode == 404
                     ? "El recurso solicitado no existe." : "Revisa el formato de la petición."));
             });
@@ -58,6 +88,7 @@ namespace MuelleDoce
             app.MapGet("/api/capabilities", () => new { signalR = true, storage = "SQL Server" });
             app.MapHub<ReceptionHub>("/hubs/recepciones");
             var sessions = app.MapGroup("/api/sessions").WithTags("Recepciones");
+            sessions.MapShift();
             sessions.MapPost("/", async (ReceptionStore store, CancellationToken ct) =>
             {
                 var result = await store.Create(ct);

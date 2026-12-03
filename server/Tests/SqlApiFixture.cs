@@ -15,6 +15,7 @@ public sealed class SqlApiFixture : IAsyncLifetime
     {
         app = ReceptionApi.Build(["--urls", "http://127.0.0.1:0", "--Logging:LogLevel:Default", "Warning"]);
         await app.Services.GetRequiredService<ReceptionStore>().Initialize();
+        await app.Services.GetRequiredService<Shifts.ShiftStore>().Initialize(CancellationToken.None);
         await app.StartAsync();
         Http = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
     }

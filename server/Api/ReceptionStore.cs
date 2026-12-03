@@ -5,30 +5,8 @@ namespace MuelleDoce;
 
 public sealed class ReceptionStore(string connectionString, TimeProvider clock)
 {
-    public async Task Initialize(CancellationToken ct = default)
-    {
-        await using var db = new SqlConnection(connectionString);
-        await db.OpenAsync(ct);
-        using var tx = db.BeginTransaction();
-        using var lockSchema = new SqlCommand("""
-            DECLARE @result int;
-            EXEC @result = sys.sp_getapplock @Resource = 'MuelleDoce.Schema', @LockMode = 'Exclusive', @LockTimeout = 15000;
-            IF @result < 0 THROW 51000, 'No se pudo bloquear la migración.', 1;
-            IF OBJECT_ID('dbo.MD_Migrations','U') IS NULL
-                CREATE TABLE dbo.MD_Migrations (Version int PRIMARY KEY, AppliedAt datetimeoffset NOT NULL);
-            SELECT COUNT(*) FROM dbo.MD_Migrations WHERE Version = 1;
-            """, db, tx);
-        if ((int)(await lockSchema.ExecuteScalarAsync(ct))! == 0)
-        {
-            var assembly = typeof(ReceptionStore).Assembly;
-            var name = assembly.GetManifestResourceNames().Single(n => n.EndsWith(".001_Recepciones.sql"));
-            using var reader = new StreamReader(assembly.GetManifestResourceStream(name)!);
-            var sql = await reader.ReadToEndAsync(ct);
-            using var migrate = new SqlCommand(sql + "\nINSERT INTO dbo.MD_Migrations VALUES (1, SYSUTCDATETIME());", db, tx);
-            await migrate.ExecuteNonQueryAsync(ct);
-        }
-        await tx.CommitAsync(ct);
-    }
+    public Task Initialize(CancellationToken ct = default) =>
+        SqlMigration.Apply(connectionString, 1, "001_Recepciones.sql", ct);
 
     public async Task<Session> Create(CancellationToken ct)
     {
