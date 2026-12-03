@@ -10,18 +10,21 @@ target = Path(__file__).resolve().parents[1] / "presentacion/muelle-doce.pdf"
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
     page = browser.new_page(viewport={"width":1280, "height":720}, reduced_motion="reduce")
+    page.goto(args.base.rstrip("/") + "/presentacion/#supervisores")
+    page.locator("#race-shift").click()
+    expect(page.locator("#shift-result")).to_contain_text("Verificado", timeout=25000)
     page.goto(args.base.rstrip("/") + "/presentacion/#concurrencia")
     page.locator("#run").click()
     expect(page.locator("#runstate")).to_contain_text("Verificado", timeout=25000)
     page.evaluate("""() => {
-      document.title = 'Muelle Doce · Recepción de mercancías';
+      document.title = 'Muelle Doce · Centro de operaciones y recepción de mercancías';
       const slides = Array.from(document.querySelectorAll('main section'));
       slides.forEach((s,i) => {
         const footer = document.createElement('div');
         footer.className = 'printline';
         const link = document.createElement('a');
-        link.textContent = 'Muelle Doce · Abrir el proyecto';
-        link.href = 'https://muelle-doce.gastry.es/';
+        link.textContent = 'Muelle Doce · Abrir esta diapositiva interactiva';
+        link.href = 'https://muelle-doce.gastry.es/presentacion/#' + s.id;
         const n = document.createElement('span');
         n.textContent = (i+1) + ' / ' + slides.length;
         footer.append(link,n); s.append(footer);

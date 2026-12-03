@@ -36,6 +36,48 @@ window.addEventListener('keydown', e => {
 });
 show();
 
+$('race-shift').onclick = async () => {
+  const button = $('race-shift');
+  const names = {keep: 'Mantener los muelles', balance: 'Equilibrar la carga'};
+  button.disabled = true;
+  $('race-log').hidden = true;
+  $('shift-result').textContent = 'Abriendo un turno y consultando su revisión…';
+  for (const strategy of Object.keys(names)) {
+    const output = $(strategy + '-status');
+    output.textContent = 'Enviando…';
+    delete output.dataset.status;
+  }
+  try {
+    const session = await api('/api/sessions', {});
+    const path = '/api/sessions/' + encodeURIComponent(session.id) + '/shift';
+    const start = await fetch(path, {cache:'no-store'});
+    if (!start.ok) throw new Error('HTTP ' + start.status);
+    const etag = start.headers.get('etag');
+    const before = await start.json();
+    if (!etag) throw new Error('Falta la revisión inicial');
+    const results = await Promise.all(Object.keys(names).map(async strategy => {
+      const request = await fetch(path + '/decisions', {method:'POST',
+        headers:{'Content-Type':'application/json','If-Match':etag},
+        body: JSON.stringify({delay:30, strategy, reason:names[strategy] + ' tras revisar el turno'})});
+      const output = $(strategy + '-status');
+      output.textContent = 'HTTP ' + request.status;
+      output.dataset.status = String(request.status);
+      return {strategy, status:request.status};
+    }));
+    const after = await api(path);
+    const winner = results.find(item => item.status === 200);
+    if (!winner || !results.some(item => item.status === 412) || after.history.length !== 1 ||
+        after.revision !== before.revision + 1 || after.history[0].strategy !== winner.strategy)
+      throw new Error('El registro y las respuestas difieren del contrato');
+    $('shift-result').textContent = 'Verificado. Revisión ' + after.revision + ' · 1 decisión guardada. ' +
+      'El otro puesto recibe 412 y debe revisar la agenda actualizada.';
+    $('race-log').href = '/?view=turno&session=' + encodeURIComponent(session.id);
+    $('race-log').hidden = false;
+  } catch (error) {
+    $('shift-result').textContent = 'Prueba sin verificar. ' + error.message + '. Puedes repetirla.';
+  } finally { button.disabled = false; }
+};
+
 async function api(url, data) {
   const options = data === undefined ? {} : { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) };
   const response = await fetch(url, options);
@@ -87,7 +129,7 @@ function selectTest(key) {
 }
 document.querySelectorAll('[data-test]').forEach(b => b.onclick = () => selectTest(b.dataset.test));
 selectTest('race');
-$('counts').textContent = evidence.total + ' casos xUnit superados en CI: ' + evidence.domain + ' de dominio y ' + evidence.http + ' de integración con ASP.NET Core y SQL Server. Abre tres ejemplos del código ejecutado.';
+$('counts').textContent = 'Esta ejecución de CI superó ' + evidence.total + ' casos xUnit (' + evidence.domain + ' de dominio y ' + evidence.http + ' de integración). Puedes inspeccionar tres de sus aserciones y abrir el código de esa revisión.';
 $('historyLink').href = $('alltests').href = evidence.run;
 $('redResult').textContent = 'Falló · 10 lecturas esperadas, 0 encontradas';
 $('greenResult').textContent = 'Pasó · 10 lecturas con su etiqueta y hora';

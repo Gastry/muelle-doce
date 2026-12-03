@@ -1,14 +1,20 @@
 # Muelle Doce
 
-Una recepción de doce bultos, un supervisor y dos operarios que pueden escanear la misma caja al mismo tiempo. Prueba técnica de Juan Mauricio Piano Monzó con Angular, una API REST en C# y ASP.NET Core, y persistencia en SQL Server.
+Prueba técnica de logística de Juan Mauricio Piano Monzó. A las 09:00 un camión sigue descargando en el muelle A. Hay siete citas, tres muelles y una zona de frío. Desde el navegador puedes reorganizar el turno, justificar la decisión y bajar hasta la recepción de un bulto con la cámara del móvil. La aplicación combina Angular, una API REST en C# y ASP.NET Core, y persistencia en Microsoft SQL Server.
 
-**[Abrir la aplicación](https://muelle-doce.gastry.es/) · [Ver el vídeo de 43 segundos](https://muelle-doce.gastry.es/media/recorrido.mp4) · [Recorrer la presentación técnica](https://muelle-doce.gastry.es/presentacion/) · [Consultar la ejecución con SQL Server](https://github.com/Gastry/muelle-doce/actions/runs/47117611648)**
+**[Tomar el turno](https://muelle-doce.gastry.es/?view=turno) · [Ver el vídeo del turno](https://muelle-doce.gastry.es/media/turno.mp4) · [Presentación interactiva](https://muelle-doce.gastry.es/presentacion/) · [Descargar las diapositivas](https://muelle-doce.gastry.es/presentacion/muelle-doce.pdf)**
 
-![Panel de recepción con diez bultos recibidos, dos pendientes y plano de carga](presentacion/vista-previa.png)
+![Agenda real del turno con citas distribuidas entre los muelles de ambiente y de frío](presentacion/turno-portada.webp)
 
 ## Pruébalo en noventa segundos
 
-1. Abre la aplicación en el ordenador. Tu recepción empieza con diez bultos identificados de doce previstos. Puedes consultar el manifiesto, buscar una referencia y ver sus lecturas.
+1. En el [centro de operaciones](https://muelle-doce.gastry.es/?view=turno), simula que REC-042 tarda **30 minutos más**. Mantener el reparto retrasa dos citas y acumula **60 minutos** de espera. Equilibrar mueve REC-043 a B a las 09:00, deja el frío en C y reduce a **cero** la espera en este turno ficticio.
+2. Alterna la agenda vigente y la propuesta. Elige un plan, escribe por qué y confírmalo. Recarga para consultar el nuevo horario y descargar el registro de decisiones.
+3. [Enfrenta a dos supervisores](https://muelle-doce.gastry.es/presentacion/#supervisores). El botón envía dos decisiones válidas con la misma revisión. Comprueba los dos códigos HTTP y abre el turno resultante. También puedes compartir el turno con otra pestaña y probar el conflicto a mano.
+
+### Del turno al bulto
+
+1. Abre la recepción de REC-042 en el ordenador. Tu recepción empieza con diez bultos identificados de doce previstos. Puedes consultar el manifiesto, buscar una referencia y ver sus lecturas.
 2. Pulsa **Conectar móvil** y abre el enlace del QR desde la cámara del teléfono. En el ordenador abre **Ver etiquetas QR**. Desde el terminal web, escanea **MD-011** y observa el cambio en el plano de carga.
 3. Vuelve a leer la etiqueta. El terminal reconoce el reintento y el contador permanece en once. Registra **MD-012** como dañado con una nota, revisa el historial y cierra la entrega.
 
@@ -21,7 +27,9 @@ Desde un solo dispositivo puedes alternar **Supervisión** y **Terminal** e intr
 | Angular y TypeScript | Una web adaptable para escritorio, móvil y tablet. El estado de la sesión alimenta el contador, los filtros y el plano de carga. | [Interfaz](web/src/) |
 | Cámara del navegador, qrcode y jsQR | Generación de etiquetas y enlace de sesión. El terminal procesa fotogramas de la cámara y envía el código leído a la API. | [Componentes QR](web/src/qr.component.ts) |
 | C# y ASP.NET Core | Servicio de recepciones, contrato REST, errores, OpenAPI y notificación después de confirmar el movimiento. | [API](server/Api/Program.cs) |
+| Planificador en C# | Calcula el primer hueco compatible, conserva duraciones y temperatura y compara la espera acumulada de las dos estrategias. | [Algoritmo](server/Api/Shift/ShiftPlanner.cs) · [Especificación y desempates](TURNO.md) |
 | SQL Server | Clave compuesta por sesión y etiqueta. Transacción por recepción para registrar el movimiento y el historial de forma atómica. | [Esquema](server/Api/Sql/001_Recepciones.sql) · [Persistencia](server/Api/ReceptionStore.cs) |
+| Revisión y auditoría del turno | La API exige el ETag del plan revisado con If-Match. SQL Server serializa la escritura de esa sesión y guarda la agenda y el motivo en la misma transacción. | [Almacenamiento](server/Api/Shift/ShiftStore.cs) · [Migración SQL](server/Api/Sql/002_Turnos.sql) |
 | SignalR | Cada terminal se suscribe a su recepción. El evento dispara una nueva lectura de la API. La consulta periódica recupera cambios tras una desconexión. | [Cliente](web/src/session.ts) |
 | Docker y GitHub Actions | La imagen integrada sirve Angular y .NET. Compose inicia la base y la CI prueba el flujo por HTTP contra SQL Server. | [Imagen](Dockerfile) · [Integración](.github/workflows/verify.yml) |
 | Azure Container Apps | Flujo manual para publicar una imagen de una revisión que ha superado los dos trabajos de verificación. | [Despliegue](.github/workflows/azure.yml) |
@@ -32,6 +40,16 @@ Desde un solo dispositivo puedes alternar **Supervisión** y **Terminal** e intr
 
 **La demo pública sin infraestructura Azure** sirve la misma compilación Angular. Un [adaptador de demostración](deploy/demo/worker.mjs) implementa el contrato HTTP sobre un Durable Object de Cloudflare con SQLite por sesión. La UI consulta cambios periódicamente. Los datos son sintéticos y caducan tras 24 horas. El arnés de aceptación se puede dirigir a ambos entornos mediante `--base`. El endpoint `/api/capabilities` indica el motor y el transporte activos.
 
+Para este turno finito, el [compilador de escenarios](deploy/ScenarioCompiler/Program.cs) recorre todas las agendas alcanzables llamando al planificador C#. Verifica las referencias y duraciones, la compatibilidad con el muelle, la ausencia de solapes y las métricas de cada transición. El adaptador público consulta el catálogo generado y registra solo las decisiones confirmadas. Docker calcula cada plan bajo demanda en C#.
+
+### Decisiones de diseño y guías de Microsoft
+
+| Decisión | Dónde comprobarla |
+|---|---|
+| Una consulta devuelve un ETag fuerte. Una confirmación con una revisión antigua recibe 412 y obliga a revisar el turno actualizado. | [Endpoints y OpenAPI](server/Api/Shift/ShiftEndpoints.cs) · [Diseño de API web en Azure Architecture Center](https://learn.microsoft.com/en-us/azure/architecture/best-practices/api-design) |
+| Los errores del turno usan Problem Details con estado, título y detalle. La API .NET añade un identificador de traza para diagnóstico. | [Respuestas del turno](server/Api/Shift/ShiftEndpoints.cs) · [Gestión de errores de API en ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/error-handling-api?view=aspnetcore-10.0) |
+| El arnés levanta el host ASP.NET Core y abre conexiones a SQL Server. En otra ejecución la aceptación accede por HTTP a la imagen Docker con Angular y Kestrel. | [Fixture de integración](server/Tests/SqlApiFixture.cs) · [Guía de pruebas de integración de ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/test/integration-tests?view=aspnetcore-10.0) |
+
 ## Especificación, agentes y controles
 
 El [contrato](SPEC.md) precede a la implementación. Un agente trabajó en la interfaz, otro en la API y un tercero diseñó la aceptación desde las entradas públicas. El [acuerdo de trabajo](AGENTS.md) asigna carpetas y reserva las decisiones de contrato a coordinación. El guardarraíl de Git comprueba los archivos preparados para cada entrega y CI vuelve a comprobar los commits identificados con un rol. El entorno de publicación en Azure se configura por separado.
@@ -40,10 +58,13 @@ Un hallazgo permite seguir el proceso de principio a fin. La primera implementac
 
 ## Pruebas que merece la pena leer
 
-La [ejecución de referencia](https://github.com/Gastry/muelle-doce/actions/runs/47117611648) superó **55 casos xUnit**: 30 de dominio y 25 de integración HTTP, SQL Server y SignalR. Estos son tres de ellos.
+El proyecto conserva el [resultado de la suite del servidor](https://github.com/Gastry/muelle-doce/actions/workflows/sql.yml) y el de la [aceptación independiente contra la imagen integrada](https://github.com/Gastry/muelle-doce/actions/workflows/verify.yml). Las pruebas que cubren la concurrencia consultan el estado guardado después de contar las respuestas.
 
 | Caso | Qué comprueba |
 |---|---|
+| [Turnos que compiten por la misma revisión](server/Tests/ShiftHttpTests.cs) | Dos decisiones sobre la misma revisión solo pueden dejar un registro, incluso con peticiones concurrentes a SQL Server. |
+| [Contrato del planificador](qa/Contract/ShiftWebTests.cs) | Contrasta tiempos y movimientos esperados, desempates, compatibilidad del frío, errores y aislamiento de sesiones desde la API pública. |
+| [Dos supervisores en navegador](qa/Browser/ShiftJourney.cs) | El segundo conserva su borrador, recibe un 412, revisa el nuevo turno y puede confirmar. El historial sobrevive a una recarga. |
 | [Veinte escaneos concurrentes](https://github.com/Gastry/muelle-doce/blob/21dd1e0/server/Tests/ReceptionHttpTests.cs#L76) | Una sola alta, diecinueve reintentos y exactamente un evento de MD-011 al consultar de nuevo la API. |
 | [Respuesta perdida](https://github.com/Gastry/muelle-doce/blob/21dd1e0/server/Tests/ReceptionHttpTests.cs#L118) | Reenviar una lectura recupera los bultos y fechas ya guardados. |
 | [Trazabilidad inicial](https://github.com/Gastry/muelle-doce/blob/21dd1e0/server/Tests/ReceptionHttpTests.cs#L38) | Cada bulto recibido tiene un evento de lectura con su código y su fecha. |
@@ -72,4 +93,4 @@ Para las pruebas de dominio basta con `dotnet test server/Tests --filter Categor
 
 **Azure.** El flujo solicita una identidad federada a través de GitHub OIDC. Se configura el entorno de GitHub `azure-demo` con las variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP` y `AZURE_CONTAINER_APP`. La aplicación de destino necesita ingress HTTPS al puerto 8080, acceso a la imagen en GHCR y una referencia secreta para `ConnectionStrings__Recepciones` con permisos de migración en una base de pruebas. El propietario puede configurar revisores obligatorios en ese entorno. El flujo valida las dos ejecuciones de CI para el SHA elegido antes de publicar.
 
-**Demo pública.** Desde `web/`, ejecuta `npm ci` y `npm run build`. Desde la raíz, `python tools/package_demo.py` reúne la web, el vídeo y la presentación en `publish/`. Wrangler usa la configuración del proyecto para servir los archivos y el adaptador de sesiones.
+**Demo pública.** Requiere el SDK .NET 10 para generar el catálogo del turno. Desde `web/`, ejecuta `npm ci` y `npm run build`. Desde la raíz, `python tools/package_demo.py` reúne la web, los vídeos y la presentación en `publish/`. Wrangler usa la configuración del proyecto para servir los archivos y el adaptador de sesiones.

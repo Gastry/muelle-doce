@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { createShiftTable, handleShift, shiftProblem } from "./shift.mjs";
 
 const json = (body, status = 200) => Response.json(body, {
   status, headers: { "cache-control": "no-store", "referrer-policy": "no-referrer" }
@@ -61,6 +62,7 @@ export class Reception extends DurableObject {
     this.storage = ctx.storage;
     this.sql = ctx.storage.sql;
     this.sql.exec("CREATE TABLE IF NOT EXISTS receipt (pk INTEGER PRIMARY KEY, body TEXT NOT NULL)");
+    createShiftTable(this.sql);
   }
   async fetch(request) {
     const { pathname } = new URL(request.url);
@@ -71,14 +73,19 @@ export class Reception extends DurableObject {
       this.sql.exec("INSERT INTO receipt VALUES (1, ?)", JSON.stringify(session));
       return json(session, 201);
     }
+    const isShift = pathname.startsWith("/shift");
+    const requestError = (detail, status) => isShift
+      ? shiftProblem(status, status === 404 ? "Sesión desconocida" : "Petición no válida", detail)
+      : error(detail, status);
     let input = {};
     if (request.method === "POST") {
-      try { input = await request.json(); } catch { return error("Se esperaba un objeto JSON.", 400); }
-      if (!input || typeof input !== "object" || Array.isArray(input)) return error("Petición inválida.", 400);
+      try { input = await request.json(); } catch { return requestError("Se esperaba un objeto JSON.", 400); }
+      if (!input || typeof input !== "object" || Array.isArray(input)) return requestError("Petición inválida.", 400);
     }
     return this.storage.transactionSync(() => {
       const row = this.sql.exec("SELECT body FROM receipt WHERE pk = 1").toArray()[0];
-      if (!row) return error("La sesión ha caducado o no existe.", 404);
+      if (!row) return requestError("La sesión ha caducado o no existe.", 404);
+      if (isShift) return handleShift(this.sql, pathname, input, request.headers.get("If-Match"));
       const session = JSON.parse(row.body);
       if (request.method === "GET") return json(session);
       const now = new Date().toISOString();
@@ -101,9 +108,12 @@ export default {
         method: "POST", body: JSON.stringify({ id })
       });
     }
-    const match = /^\/api\/sessions\/([a-f0-9-]{36})(?:\/(scans|close))?$/.exec(url.pathname);
-    if (match && request.method === (match[2] ? "POST" : "GET")) {
-      return env.RECEPCIONES.getByName(match[1]).fetch("https://session/" + (match[2] || ""), request);
+    const match = /^\/api\/sessions\/([a-f0-9-]{36})(?:\/(scans|close|shift(?:\/(?:preview|decisions))?))?$/.exec(url.pathname);
+    if (match) {
+      const path = match[2] || "";
+      const expected = path === "" || path === "shift" ? "GET" : "POST";
+      if (request.method === expected)
+        return env.RECEPCIONES.getByName(match[1]).fetch("https://session/" + path, request);
     }
     if (url.pathname.startsWith("/api/")) return error("Recurso desconocido.", 404);
     const asset = await env.ASSETS.fetch(request);

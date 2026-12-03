@@ -15,7 +15,7 @@ WORKDIR /app
 COPY --from=api /build/ ./
 COPY --from=web /src/dist/web/browser/ ./wwwroot/
 COPY presentacion/ ./wwwroot/presentacion/
-COPY media/recorrido.mp4 ./wwwroot/media/recorrido.mp4
+COPY media/*.mp4 ./wwwroot/media/
 ENV ASPNETCORE_HTTP_PORTS=8080
 USER $APP_UID
 EXPOSE 8080

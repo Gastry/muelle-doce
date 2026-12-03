@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
+import sys
 import xml.etree.ElementTree as ET
 
 parser = argparse.ArgumentParser()
@@ -29,8 +30,11 @@ for key, method, anchor, length in [
     start = next(i for i in range(method_line, len(source)) if anchor in source[i])
     tests[key] = {"name": method, "code": "\n".join(line.strip() for line in source[start:start+length]),
                   "url": f"https://github.com/Gastry/muelle-doce/blob/{args.commit}/{path}#L{method_line+1}"}
-http_count = sum("ReceptionHttpTests." in r.get("testName", "") for r in results)
-data = {"total": len(results), "http": http_count, "domain": len(results)-http_count,
+http_count = sum("HttpTests." in r.get("testName", "") for r in results)
+domain_count = sum("PlannerTests." in r.get("testName", "") or "RulesTests." in r.get("testName", "") for r in results)
+if http_count + domain_count != len(results):
+    sys.exit("Hay una clase de pruebas sin clasificar para la presentación.")
+data = {"total": len(results), "http": http_count, "domain": domain_count,
         "first": failure, "run": f"https://github.com/Gastry/muelle-doce/actions/runs/{args.run}",
         "commit": args.commit, "tests": tests}
 (root/"presentacion/evidencia.js").write_text("window.receiptEvidence = " + json.dumps(data, ensure_ascii=False, indent=2) + ";\n", encoding="utf-8")

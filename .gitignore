@@ -11,6 +11,7 @@
 .wrangler/
 **/.wrangler/
 publish/
+deploy/demo/generated/
 artifacts/
 *.user
 *.db

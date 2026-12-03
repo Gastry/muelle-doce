@@ -2,6 +2,8 @@
 
 Prueba técnica ficticia de recepción de mercancías. El supervisor abre una sesión propia y registra bultos desde el navegador del operario. Todos los datos son de muestra.
 
+El [contrato del centro de operaciones](TURNO.md) amplía esa sesión con siete citas, simulación de retrasos y confirmación de decisiones por revisión.
+
 ## Alcance entre agentes
 
 El implementador de interfaz escribe solo en web/. El implementador de API y pruebas escribe solo en server/. El revisor de aceptación escribe solo en qa/ y contrasta la especificación sin modificar los dos productos. La coordinación mantiene contrato, empaquetado, presentación, despliegue y evidencias. Ningún agente publica por su cuenta. Las pruebas deben observar resultados y estado por las entradas públicas. Todo resultado anunciado debe poder vincularse a una ejecución. La publicación del repositorio contiene exclusivamente este proyecto.
