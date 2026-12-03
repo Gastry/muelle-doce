@@ -29,6 +29,7 @@ export class App implements OnInit {
   readonly api = inject(ReceptionService)
   readonly session = this.api.session
   @ViewChild('dialog', { static: true }) dialog!: ElementRef<HTMLDialogElement>
+  @ViewChild('parcelInput') parcelInput?: ElementRef<HTMLInputElement>
   readonly view = signal<View>(this.viewFromUrl())
   readonly modal = signal<Modal>(null)
   readonly loading = signal(true)
@@ -66,7 +67,11 @@ export class App implements OnInit {
     const s = this.session()
     return s?.expected ? Math.round((100 * s.received) / s.expected) : 0
   })
-  readonly firstPending = computed(() => this.session()?.parcels.find((p) => p.condition === 'pending'))
+  readonly firstPending = computed(() => {
+    const session = this.session()
+    return session?.closed ? undefined : session?.parcels.find((p) => p.condition === 'pending')
+  })
+  readonly firstReceived = computed(() => this.session()?.parcels.find((p) => p.condition === 'ok'))
   readonly labels: Record<Condition, string> = { pending: 'Pendiente', ok: 'Recibido', damaged: 'Dañado' }
   readonly filters: { value: Filter; label: string }[] = [
     { value: 'pending', label: 'Pendientes' },
@@ -154,10 +159,14 @@ export class App implements OnInit {
     this.modal.set(modal)
     this.actionError.set('')
     this.copied.set(false)
-    if (modal === 'label' || modal === 'detail')
-      this.selection.set(code || this.firstPending()?.code || 'MD-012')
+    if (modal === 'label' || modal === 'detail') {
+      const parcel = this.firstPending() ?? this.firstReceived() ?? this.session()?.parcels[0]
+      this.selection.set(code ?? parcel?.code ?? '')
+    }
     if (modal === 'close') this.closeNote.set('')
-    if (!this.dialog.nativeElement.open) this.dialog.nativeElement.showModal()
+    const dialog = this.dialog.nativeElement
+    if (dialog.open) dialog.querySelector<HTMLButtonElement>('.x')?.focus()
+    else dialog.showModal()
   }
   dismiss() {
     if (this.dialog?.nativeElement.open) this.dialog.nativeElement.close()
@@ -195,6 +204,11 @@ export class App implements OnInit {
     this.code.set(code)
     this.actionError.set('')
     this.feedback.set(null)
+  }
+  useSample() {
+    this.dismiss()
+    this.useCode(this.selection())
+    this.parcelInput?.nativeElement.focus()
   }
   cameraRead(code: string) {
     this.useCode(code)

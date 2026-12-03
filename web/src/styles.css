@@ -781,6 +781,23 @@ th {
   color: #d6e0d1;
   max-width: 52ch;
 }
+.sample-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 8px 0;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--lime);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.sample-link:focus-visible {
+  outline-color: white;
+}
 .scan-form {
   padding: clamp(19px, 2.5vw, 32px);
   display: grid;
@@ -975,6 +992,32 @@ body:has(dialog[open]) {
 }
 .qr-sheet dock-qr {
   width: min(205px, 100%);
+}
+.sample-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 8px;
+  margin: 14px 0;
+}
+.sample-options button {
+  display: grid;
+  gap: 2px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  text-align: left;
+  font-size: 13px;
+}
+.sample-options button[aria-pressed='true'] {
+  background: #eaf3d5;
+  border-color: #627c44;
+}
+.sample-options strong {
+  font: 700 16px var(--mono);
+}
+.use-sample {
+  margin-top: 12px;
 }
 .dialog .link-field {
   font: 13px var(--mono);
@@ -1417,4 +1460,16 @@ body:has(dialog[open]) {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+.reception-heading {
+  flex-wrap: wrap;
+}
+.reception-heading .page-actions {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+@media (min-width: 1100px) {
+  .reception-heading {
+    flex-wrap: nowrap;
+  }
 }

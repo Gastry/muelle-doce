@@ -67,7 +67,7 @@
     <dock-shift [sessionId]="s.id" (openReception)="changeView('supervision')"></dock-shift>
   } @else if (view() === 'supervision') {
     <main class="wrap workspace">
-      <div class="page-heading">
+      <div class="page-heading reception-heading">
         <div>
           <p class="eyebrow">
             <span class="rule"></span>
@@ -76,12 +76,16 @@
           <h1>Recepción de mercancías</h1>
         </div>
         <div class="page-actions">
-          <button class="btn outline" type="button" (click)="changeView('turno')">
-            Centro de operaciones
-          </button>
           <button class="btn ink" type="button" data-testid="pair-open" (click)="show('pair')">
             <span class="phone-icon" aria-hidden="true"></span>
             Conectar móvil
+          </button>
+          <button type="button" class="btn lime" aria-haspopup="dialog" data-testid="label-open" (click)="show('label')">
+            <span class="qr-icon" aria-hidden="true">▦</span>
+            QR de prueba
+          </button>
+          <button class="btn outline" type="button" (click)="changeView('turno')">
+            Centro de operaciones
           </button>
         </div>
       </div>
@@ -141,10 +145,6 @@
               </p>
               <h2>Bultos de la entrega</h2>
             </div>
-            <button type="button" class="btn small outline" data-testid="label-open" (click)="show('label')">
-              <span class="qr-icon" aria-hidden="true">▦</span>
-              Ver etiquetas QR
-            </button>
           </div>
           <div class="filter-tools">
             <label class="search">
@@ -283,12 +283,17 @@
             <p>
               Enfoca una etiqueta del manifiesto. Podrás revisar el código y el estado antes de guardarlo.
             </p>
-            <dock-camera (scanned)="cameraRead($event)"></dock-camera>
+            <dock-camera #camera (scanned)="cameraRead($event)"></dock-camera>
+            <button type="button" class="sample-link" aria-haspopup="dialog" [disabled]="busy()" (click)="camera.stop(); show('label')">
+              <span class="qr-icon" aria-hidden="true">▦</span>
+              Probar con una etiqueta de ejemplo
+            </button>
           </div>
           <form class="scan-form" (ngSubmit)="scan()">
             <label for="parcel-input">Código del bulto</label>
             <div class="code-field">
               <input
+                #parcelInput
                 id="parcel-input"
                 data-testid="manual-code"
                 name="parcel"
@@ -443,21 +448,41 @@
         (focus)="sessionLink.select()"
       />
       <div class="dialog-actions">
-        <button type="button" class="btn ink" (click)="copyLink()">
+        <button type="button" class="btn lime" (click)="show('label')">
+          <span class="qr-icon" aria-hidden="true">▦</span> Mostrar QR de prueba
+        </button>
+        <button type="button" class="btn outline" (click)="copyLink()">
           {{ copied() ? 'Enlace copiado' : 'Copiar enlace' }}
         </button>
         <a class="btn outline" [href]="pairingUrl()" target="_blank" rel="noopener">Abrir en otra pestaña</a>
       </div>
     }
     @case ('label') {
-      <h2 id="modal-heading">Etiqueta de bulto</h2>
-      <p>Con el terminal del móvil abierto, escanea esta etiqueta para registrar el bulto.</p>
+      <h2 id="modal-heading">QR de prueba</h2>
+      <p>{{ view() === 'operario'
+        ? 'Elige una etiqueta para rellenar el código en este terminal. Podrás revisar el estado antes de registrar el bulto.'
+        : 'Escanea la etiqueta de esta pantalla con el terminal del móvil.' }}</p>
+      <div class="sample-options" role="group" aria-label="Etiquetas de ejemplo">
+        @if (firstPending(); as p) {
+          <button type="button" [attr.aria-pressed]="selection() === p.code" (click)="selection.set(p.code)">
+            Probar un alta <strong>{{ p.code }}</strong>
+          </button>
+        }
+        @if (firstReceived(); as p) {
+          <button type="button" [attr.aria-pressed]="selection() === p.code" (click)="selection.set(p.code)">
+            Probar un duplicado <strong>{{ p.code }}</strong>
+          </button>
+        }
+      </div>
       <label class="field-label" for="select-label">Bulto del manifiesto</label>
       <select id="select-label" [ngModel]="selection()" (ngModelChange)="selection.set($event)">
         @for (p of session()?.parcels; track p.code) {
           <option [value]="p.code">{{ p.code }} · {{ labels[p.condition] }}</option>
         }
       </select>
+      @if (view() === 'operario' && selection()) {
+        <button type="button" class="btn ink use-sample" (click)="useSample()">Usar {{ selection() }} en el terminal</button>
+      }
       <div class="qr-sheet paper-label">
         <div class="label-top">
           <span>Bulto / {{ session()?.reference }}</span>
