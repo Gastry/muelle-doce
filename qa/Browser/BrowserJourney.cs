@@ -79,6 +79,10 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
                 Permissions = ["camera"], ReducedMotion = ReducedMotion.Reduce
             });
             var terminal = await Page(mobile, mobileUrl);
+            await Expect(terminal.GetByTestId("manual-code")).ToHaveValueAsync("MD-011", new() { Timeout = 25_000 });
+            await Expect(count).ToHaveTextAsync("10");
+            // Opening an ordinary terminal still leaves camera activation to the operator.
+            await terminal.ReloadAsync();
             await Scan(terminal, count, desktop.APIRequest, key);
             await Close(supervisor, desktop.APIRequest, key);
         }
@@ -110,6 +114,11 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
         Require((int)saved["received"]! == 11 && saved["events"]!.AsArray()
             .Count(e => (string?)e!["code"] == "MD-011" && (string?)e["kind"] == "scan") == 1,
             "La guía debe mostrar una recepción con un único movimiento para MD-011.");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Enlazar terminal móvil" }).ClickAsync();
+        var link = new Uri(await page.Locator("#session-link").InputValueAsync());
+        var linked = HttpUtility.ParseQueryString(link.Query);
+        Require(linked["session"] == id.ToString() && linked["scan"] == "1", "La etiqueta de la guía debe enlazar su recepción.");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Volver a la etiqueta MD-011" }).ClickAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "Tecnologías y código" }).ClickAsync();
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Qué hace cada tecnología" })).ToBeInViewportAsync();
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Cómo usé la IA durante el desarrollo" })).ToBeVisibleAsync();
@@ -177,6 +186,13 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
         await Expect(label).ToHaveAttributeAsync("alt", "Etiqueta QR de MD-012");
         Require(QrCamera.Decode(QrCamera.ReadScreenshot(await CaptureQr(label))) == "MD-012",
             "El QR no coincide con el bulto elegido en el manifiesto.");
+        var pairFromLabel = page.GetByRole(AriaRole.Button, new() { Name = "Enlazar terminal móvil" });
+        await pairFromLabel.ClickAsync();
+        var fromLabel = QrCamera.Decode(QrCamera.ReadScreenshot(await CaptureQr(page.GetByTestId("pair-qr"))));
+        await page.Keyboard.PressAsync("Escape");
+        await Expect(pairFromLabel).ToBeFocusedAsync();
+        Require(QrCamera.Decode(QrCamera.ReadScreenshot(await CaptureQr(label))) == "MD-012",
+            "Al cerrar el enlace debe recuperarse la etiqueta elegida.");
         Verified("Los QR de prueba representan el alta, el duplicado y la etiqueta elegida");
         await page.Keyboard.PressAsync("Escape");
 
@@ -186,7 +202,8 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
         Require(url.GetLeftPart(UriPartial.Authority) == options.Site.GetLeftPart(UriPartial.Authority),
             "El QR de emparejamiento debe usar el origen de la demo.");
         var query = HttpUtility.ParseQueryString(url.Query);
-        Require(query["view"] == "operario", "El QR no apunta a la vista de operario.");
+        Require(url.AbsoluteUri == fromLabel && query["view"] == "operario" && query["scan"] == "1",
+            "Ambos accesos deben enlazar la cámara del mismo terminal.");
         Require(Guid.TryParse(query["session"], out var key), "Falta una sesión válida en el QR.");
         await page.GetByRole(AriaRole.Button, new() { Name = "Mostrar QR de prueba" }).ClickAsync();
         await Expect(page.GetByRole(AriaRole.Dialog, new() { Name = "QR de prueba" })).ToBeVisibleAsync();
@@ -309,6 +326,18 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
         var cover = page.Locator("#turno");
         await Expect(cover.GetByText("Para Improving Logistics & Consulting", new() { Exact = true })).ToBeVisibleAsync();
         await Expect(cover.GetByText("Juan Mauricio Piano Monzó", new() { Exact = false })).ToBeVisibleAsync();
+        await page.GotoAsync(new Uri(options.Site, "/presentacion/#caso").AbsoluteUri, Navigation);
+        var pair = page.GetByRole(AriaRole.Button, new() { Name = "Enlazar terminal móvil" });
+        await pair.ClickAsync();
+        var slideQr = page.FrameLocator("#pair-panel").GetByTestId("pair-qr");
+        var slideUrl = new Uri(QrCamera.Decode(QrCamera.ReadScreenshot(await CaptureQr(slideQr))));
+        var slideQuery = HttpUtility.ParseQueryString(slideUrl.Query);
+        Require(slideUrl.GetLeftPart(UriPartial.Authority) == options.Site.GetLeftPart(UriPartial.Authority) &&
+            slideQuery["view"] == "operario" && slideQuery["scan"] == "1", "El QR de la diapositiva debe abrir el lector.");
+        var slideSession = await Snapshot(page.Context.APIRequest, Guid.Parse(slideQuery["session"]!));
+        Require((int)slideSession["received"]! == 10, "Enlazar desde la diapositiva no debe registrar el bulto.");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Volver a la etiqueta MD-011" }).ClickAsync();
+        await Expect(pair).ToBeFocusedAsync();
         await page.GotoAsync(new Uri(options.Site, "/presentacion/#concurrencia").AbsoluteUri, Navigation);
         await page.GetByRole(AriaRole.Button, new() { Name = "Lanzar 20 lecturas" }).ClickAsync();
         await Expect(page.Locator("#news")).ToHaveTextAsync("1", new() { Timeout = 20_000 });

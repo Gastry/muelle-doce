@@ -14,7 +14,7 @@ internal static class QrCamera
     {
         var source = new RGBLuminanceSource(image.Data, image.Width, image.Height,
             RGBLuminanceSource.BitmapFormat.Gray8);
-        var reader = new BarcodeReaderGeneric();
+        var reader = new BarcodeReaderGeneric { AutoRotate = true };
         reader.Options.PossibleFormats = [BarcodeFormat.QR_CODE];
         reader.Options.TryHarder = true;
         var located = reader.Decode(source);
