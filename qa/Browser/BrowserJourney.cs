@@ -1,0 +1,270 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using System.Web;
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace MuelleDoce.Acceptance;
+
+internal sealed class BrowserJourney(JourneyOptions options)
+{
+    private readonly List<string> checks = [];
+    private readonly ConcurrentQueue<string> errors = new();
+    private static readonly PageGotoOptions Navigation = new() { WaitUntil = WaitUntilState.DOMContentLoaded };
+
+    public static async Task<int> Main(string[] args)
+    {
+        if (args is ["--help"] or ["-h"])
+        {
+            Console.WriteLine(JourneyOptions.Usage);
+            return 0;
+        }
+        try
+        {
+            var test = new BrowserJourney(JourneyOptions.Parse(args));
+            try
+            {
+                await test.Run();
+                await test.Report(null);
+                return 0;
+            }
+            catch (Exception failure)
+            {
+                await test.Report(failure.Message);
+                throw;
+            }
+        }
+        catch (Exception failure)
+        {
+            Console.Error.WriteLine(failure.Message);
+            return 1;
+        }
+    }
+
+    private async Task Run()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync();
+        await using var desktop = await browser.NewContextAsync(new()
+        {
+            ViewportSize = new() { Width = 1440, Height = 900 },
+            ReducedMotion = ReducedMotion.Reduce
+        });
+        var supervisor = await Page(desktop, options.Site);
+        var count = supervisor.GetByTestId("received-count");
+        await Expect(count).ToHaveTextAsync("10", new() { Timeout = 45_000 });
+        Verified("Sesión nueva visible con 10 bultos");
+        await Photo(supervisor, "supervision.png");
+        await Manifest(supervisor);
+
+        string camera = Path.Combine(Path.GetTempPath(), $"muelle-{Guid.NewGuid():N}.y4m");
+        try
+        {
+            var (mobileUrl, key) = await Pair(supervisor, camera);
+            await using var handset = await playwright.Chromium.LaunchAsync(new()
+            {
+                Args = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
+                    $"--use-file-for-fake-video-capture={camera}"]
+            });
+            await using var mobile = await handset.NewContextAsync(new()
+            {
+                ViewportSize = new() { Width = 390, Height = 844 }, IsMobile = true, HasTouch = true,
+                Permissions = ["camera"], ReducedMotion = ReducedMotion.Reduce
+            });
+            var terminal = await Page(mobile, mobileUrl);
+            await Scan(terminal, count, desktop.APIRequest, key);
+            await Close(supervisor, desktop.APIRequest, key);
+        }
+        finally { File.Delete(camera); }
+
+        if (options.Presentation) await Presentation(supervisor);
+        if (options.WebKit) await Tablet(playwright);
+        Require(errors.IsEmpty, string.Join(Environment.NewLine, errors));
+    }
+
+    private async Task Manifest(IPage page)
+    {
+        var search = page.GetByRole(AriaRole.Searchbox, new() { Name = "Buscar por código de bulto" });
+        var filter = page.GetByRole(AriaRole.Combobox, new() { Name = "Estado", Exact = true });
+        await filter.SelectOptionAsync("ok");
+        await search.FillAsync("MD-001");
+        await Expect(page.Locator("tbody tr")).ToHaveCountAsync(1);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Detalle de MD-001" }).ClickAsync();
+        var dialog = page.GetByRole(AriaRole.Dialog);
+        await Expect(dialog).ToContainTextAsync("MD-001");
+        await page.Keyboard.PressAsync("Escape");
+        await Expect(dialog).ToHaveCountAsync(0);
+        await search.FillAsync("");
+        await filter.SelectOptionAsync("pending");
+        await Expect(page.Locator("tbody tr")).ToHaveCountAsync(2);
+        Verified("Filtro por estado, búsqueda y detalle del manifiesto");
+    }
+
+    private async Task<(Uri, Guid)> Pair(IPage page, string camera)
+    {
+        await page.GetByTestId("label-open").First.ClickAsync();
+        var label = page.GetByTestId("label-qr").First;
+        await Expect(label).ToBeVisibleAsync();
+        var pixels = QrCamera.ReadScreenshot(await label.ScreenshotAsync());
+        Require(QrCamera.Decode(pixels) == "MD-011", "La etiqueta visible no identifica MD-011.");
+        QrCamera.WriteVideo(camera, pixels);
+        Verified("El QR impreso en pantalla se decodifica como MD-011");
+        await page.Keyboard.PressAsync("Escape");
+
+        await page.GetByTestId("pair-open").First.ClickAsync();
+        var qr = page.GetByTestId("pair-qr");
+        await Expect(qr).ToBeVisibleAsync();
+        var url = new Uri(QrCamera.Decode(QrCamera.ReadScreenshot(await qr.ScreenshotAsync())));
+        Require(url.GetLeftPart(UriPartial.Authority) == options.Site.GetLeftPart(UriPartial.Authority),
+            "El QR de emparejamiento debe usar el origen de la demo.");
+        var query = HttpUtility.ParseQueryString(url.Query);
+        Require(query["view"] == "operario", "El QR no apunta a la vista de operario.");
+        Require(Guid.TryParse(query["session"], out var key), "Falta una sesión válida en el QR.");
+        Verified("QR de emparejamiento válido con la sesión exclusiva");
+        await page.Keyboard.PressAsync("Escape");
+        return (url, key);
+    }
+
+    private async Task Scan(IPage page, ILocator count, IAPIRequestContext api, Guid key)
+    {
+        var code = page.GetByTestId("manual-code");
+        var submit = page.GetByTestId("submit-scan");
+        var feedback = page.GetByTestId("scan-feedback");
+        await Expect(code).ToBeVisibleAsync();
+        await Expect(code).ToHaveValueAsync("");
+        await CheckLayout(page);
+        await Photo(page, "terminal-movil.png");
+
+        await page.GetByTestId("camera-start").ClickAsync();
+        await Expect(code).ToHaveValueAsync("MD-011", new() { Timeout = 20_000 });
+        Verified("El lector web reconoce MD-011 desde getUserMedia en Chromium");
+        await submit.ClickAsync();
+        await Expect(count).ToHaveTextAsync("11", new() { Timeout = 15_000 });
+        await Expect(feedback).ToBeVisibleAsync();
+        Verified("El escaneo de un segundo navegador se refleja en supervisión");
+
+        var before = await Snapshot(api, key);
+        await submit.ClickAsync();
+        await Expect(feedback).ToContainTextAsync(new Regex("ya|duplicad|repetid", RegexOptions.IgnoreCase));
+        Require(JsonNode.DeepEquals(before, await Snapshot(api, key)), "El duplicado ha cambiado el historial.");
+        Verified("Duplicado reconocido con inventario e historial intactos");
+
+        await code.FillAsync("MD-012");
+        await page.GetByTestId("condition-damaged").ClickAsync();
+        await submit.ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync(new Regex("daño", RegexOptions.IgnoreCase));
+        Require(JsonNode.DeepEquals(before, await Snapshot(api, key)), "Un daño sin nota cambió la recepción.");
+        await page.GetByTestId("damage-note").FillAsync("Esquina golpeada");
+        await submit.ClickAsync();
+        await Expect(count).ToHaveTextAsync("12", new() { Timeout = 15_000 });
+        var state = await Snapshot(api, key);
+        var damaged = state["parcels"]!.AsArray().Single(p => (string?)p!["code"] == "MD-012")!;
+        Require((int)state["damaged"]! == 1 && (string?)damaged["note"] == "Esquina golpeada",
+            "La incidencia registrada no coincide con la lectura.");
+        Verified("Entrada manual de bulto dañado y nota persistida");
+    }
+
+    private async Task Close(IPage page, IAPIRequestContext api, Guid key)
+    {
+        await page.GetByTestId("history-open").First.ClickAsync();
+        var item = page.GetByRole(AriaRole.Dialog).GetByText(new Regex("MD-012")).First;
+        await Expect(item).ToBeVisibleAsync();
+        await page.Keyboard.PressAsync("Escape");
+        await page.GetByTestId("close-reception").First.ClickAsync();
+        await page.GetByTestId("confirm-close").ClickAsync();
+        var timer = Stopwatch.StartNew();
+        while (!(bool)(await Snapshot(api, key))["closed"]!)
+        {
+            Require(timer.Elapsed < TimeSpan.FromSeconds(10), "La API sigue devolviendo la recepción abierta.");
+            await Task.Delay(150);
+        }
+        Verified("Cierre en escritorio persistido para la sesión compartida");
+    }
+
+    private async Task Presentation(IPage page)
+    {
+        await page.GotoAsync(new Uri(options.Site, "/presentacion/#concurrencia").AbsoluteUri, Navigation);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Lanzar 20 lecturas" }).ClickAsync();
+        await Expect(page.Locator("#news")).ToHaveTextAsync("1", new() { Timeout = 20_000 });
+        await Expect(page.Locator("#dupes")).ToHaveTextAsync("19");
+        await Expect(page.Locator("#events")).ToHaveTextAsync("1");
+        await Photo(page, "presentacion-concurrencia.png");
+        Verified("La presentación ejecuta veinte lecturas y muestra un solo evento");
+    }
+
+    private async Task Tablet(IPlaywright playwright)
+    {
+        await using var browser = await playwright.Webkit.LaunchAsync();
+        await using var tablet = await browser.NewContextAsync(new()
+        {
+            ViewportSize = new() { Width = 820, Height = 1180 }, IsMobile = true,
+            HasTouch = true, ReducedMotion = ReducedMotion.Reduce
+        });
+        var response = await tablet.APIRequest.PostAsync(new Uri(options.Site, "/api/sessions").AbsoluteUri);
+        Require(response.Status == 201, $"La creación de sesión en WebKit devolvió HTTP {response.Status}.");
+        var seed = JsonNode.Parse(await response.TextAsync())!;
+        var key = Guid.Parse((string)seed["id"]!);
+        var page = await Page(tablet, new Uri(options.Site, $"?session={key}&view=operario"));
+        await page.GetByTestId("manual-code").FillAsync("MD-011");
+        await page.GetByTestId("submit-scan").ClickAsync();
+        await Expect(page.GetByTestId("scan-feedback")).ToContainTextAsync("MD-011");
+        Require((int)(await Snapshot(tablet.APIRequest, key))["received"]! == 11, "Contador incorrecto en WebKit.");
+        await CheckLayout(page);
+        await Photo(page, "terminal-tablet-webkit.png");
+        Verified("WebKit a tamaño tablet registra un bulto mediante el teclado");
+    }
+
+    private async Task<IPage> Page(IBrowserContext context, Uri target)
+    {
+        var page = await context.NewPageAsync();
+        page.PageError += (_, error) => errors.Enqueue(error);
+        await page.GotoAsync(target.AbsoluteUri, Navigation);
+        return page;
+    }
+
+    private static async Task CheckLayout(IPage page) =>
+        Require(await page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= innerWidth"),
+            "Hay desbordamiento horizontal en el terminal.");
+
+    private async Task<JsonNode> Snapshot(IAPIRequestContext api, Guid key)
+    {
+        var response = await api.GetAsync(new Uri(options.Site, $"/api/sessions/{key}").AbsoluteUri);
+        Require(response.Ok, $"La lectura de la recepción devolvió HTTP {response.Status}.");
+        return JsonNode.Parse(await response.TextAsync())!;
+    }
+
+    private async Task Photo(IPage page, string name)
+    {
+        if (options.Screenshots is null) return;
+        Directory.CreateDirectory(options.Screenshots);
+        await page.ScreenshotAsync(new()
+        {
+            Path = Path.Combine(options.Screenshots, name), Animations = ScreenshotAnimations.Disabled
+        });
+    }
+
+    private void Verified(string check)
+    {
+        checks.Add(check);
+        Console.WriteLine("OK  " + check);
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private async Task Report(string? error)
+    {
+        if (options.Json is null) return;
+        var report = new { utc = DateTimeOffset.UtcNow, @base = options.Site.AbsoluteUri,
+            browser = "Chromium con cámara virtual", webkit = options.WebKit, passed = error is null,
+            checks, error };
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(options.Json))!);
+        await File.WriteAllTextAsync(options.Json, JsonSerializer.Serialize(report,
+            new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine);
+    }
+}
