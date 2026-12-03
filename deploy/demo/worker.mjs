@@ -100,6 +100,23 @@ export class Reception extends DurableObject {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.hostname === "muelle-doce.gastry.es") {
+      // Keep QR links, REST traffic and SignalR on the public portfolio origin.
+      url.hostname = "ca-muelle-doce-demo.redwater-e2e84c39.northeurope.azurecontainerapps.io";
+      const upstream = new Request(url, request);
+      upstream.headers.delete("Host");
+      upstream.headers.delete("Cookie");
+      upstream.headers.delete("Authorization");
+      if (url.pathname.startsWith("/api/")) {
+        upstream.headers.set("Accept-Encoding", "identity");
+        const origin = await fetch(upstream);
+        const reply = new Response(origin.body, origin);
+        // Compression by the edge would weaken the strong ETag used by If-Match.
+        reply.headers.set("Cache-Control", "no-store, no-transform");
+        return reply;
+      }
+      return fetch(upstream);
+    }
     if (url.pathname === "/api/capabilities")
       return json({ signalR: false, storage: "Cloudflare Durable Objects · SQLite" });
     if (url.pathname === "/api/sessions" && request.method === "POST") {

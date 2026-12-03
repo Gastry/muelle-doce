@@ -10,7 +10,9 @@
 | Identidad de GitHub | Federación OIDC para el entorno `azure-demo`, restringido a la rama `main`. El rol Container Apps Contributor se asigna a la aplicación. |
 | Registro | [Imagen pública de Muelle Doce](https://github.com/Gastry/muelle-doce/pkgs/container/muelle-doce). Cada etiqueta identifica el commit. Azure recibe un digest SHA-256. |
 
-El dominio del portfolio tiene su propio despliegue. El historial de [publicaciones de Azure](https://github.com/Gastry/muelle-doce/actions/workflows/azure.yml) distingue la publicación de imagen del despliegue completo. En este último, el paso de verificación devuelve el enlace HTTPS de la revisión probada.
+El dominio `muelle-doce.gastry.es` reenvía HTTPS y WebSocket al [origen de Container Apps](https://ca-muelle-doce-demo.redwater-e2e84c39.northeurope.azurecontainerapps.io/). El [primer despliegue verificado](https://github.com/Gastry/muelle-doce/actions/runs/47141759812/attempts/2) comprobó la revisión, las capacidades y la persistencia de una recepción. El historial de [publicaciones de Azure](https://github.com/Gastry/muelle-doce/actions/workflows/azure.yml) distingue la publicación de imagen del despliegue completo. En este último, el paso de verificación devuelve el enlace HTTPS de la revisión probada.
+
+La API usa un usuario contenido en `MuelleDoce`. Sus reglas de cortafuegos son de base de datos, con una regla por IP de salida publicada por Container Apps. La inicialización verificó 161 reglas y se retiró la regla temporal del servidor.
 
 ## Primera conexión
 
@@ -21,5 +23,7 @@ El dominio del portfolio tiene su propio despliegue. El historial de [publicacio
 5. Para ejecutar la aceptación externa, asigna la URL HTTPS a `MUELLE_BASE_URL` y ejecuta `dotnet test qa/Contract -c Release`. Para los recorridos con cámara, pasa la misma URL a `--base` en el [arnés de navegador](../../qa/README.md).
 
 ## Coste
+
+El 3 de diciembre de 2026 la suscripción de prueba tenía `spendingLimit=On`. Al agotarse el crédito o vencer la prueba el 1 de enero de 2027, Azure puede suspender los servicios. [Límite de gasto de Microsoft](https://learn.microsoft.com/azure/cost-management-billing/manage/spending-limit)
 
 La pausa de Azure SQL al agotar la asignación mensual se aplica a esta base. Container Apps comparte su franquicia de consumo entre las aplicaciones de la suscripción. Una réplica máxima limita la capacidad y el escalado a cero evita mantenerla encendida en reposo. En una suscripción de pago por uso, estas opciones no fijan un tope de facturación. [Oferta de Azure SQL](https://learn.microsoft.com/azure/azure-sql/database/free-offer?view=azuresql) · [Precios de Container Apps](https://azure.microsoft.com/pricing/details/container-apps/)

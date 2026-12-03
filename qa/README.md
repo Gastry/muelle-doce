@@ -10,7 +10,7 @@ Arranca la aplicación según el [README](../README.md#ejecución-local) y ejecu
 dotnet test qa/Contract -c Release --logger "trx;LogFileName=contrato.trx" --results-directory artifacts
 ```
 
-Por defecto se usa `http://localhost:8080`. Para probar el despliegue público, asigna `https://muelle-doce.gastry.es` a la variable de entorno `MUELLE_BASE_URL` en la terminal que ejecuta xUnit. Para Azure, usa como valor la URL de la [revisión verificada](../deploy/azure/README.md). Cada escenario abre su propia recepción. El caso concurrente envía ocho lecturas y consulta el estado y el historial después de recibir las respuestas.
+Por defecto se usa `http://localhost:8080`. Para probar el despliegue público, asigna `https://muelle-doce.gastry.es` a la variable de entorno `MUELLE_BASE_URL` en la terminal que ejecuta xUnit. Ese dominio apunta a Azure. Para comprobar también el acceso directo al contenedor, usa el origen de la [guía del despliegue](../deploy/azure/README.md). Cada escenario abre su propia recepción. El caso concurrente envía ocho lecturas y consulta el estado y el historial después de recibir las respuestas.
 
 `ShiftWebTests` contrasta el recurso de planificación con el contrato TURNO.md. Comprueba los cuatro retrasos admitidos, los huecos de los muelles, los tiempos de espera, el historial y la precondición If-Match. Una prueba hace competir dos confirmaciones con la misma revisión. Otra aplica cuatro extensiones de una hora y comprueba el rechazo al rebasar el límite. Para ejecutar solo este grupo añade `--filter FullyQualifiedName~ShiftWebTests`.
 
