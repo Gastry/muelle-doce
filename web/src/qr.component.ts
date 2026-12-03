@@ -1,30 +1,33 @@
-import { Component, ElementRef, OnDestroy, ViewChild, effect, inject, input, output, signal } from '@angular/core'
+import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild, effect, inject, input, output, signal } from '@angular/core'
 import { ScanSignals } from './scan-signals'
 
 @Component({
   selector: 'dock-qr',
   template:
-    '@if (image()) { <img [src]="image()" [alt]="description()" [attr.data-testid]="testId()" width="220" height="220"> } @else { <span role="status">{{ status() }}</span> }',
+    '@if (image()) { <img [src]="image()" [alt]="description()" [attr.data-testid]="testId()" [class.native-size]="nativeSize()" width="220" height="220"> } @else { <span role="status">{{ status() }}</span> }',
   styles: [
     ':host{display:grid;place-items:center;min-height:110px}:host img{display:block;width:100%;height:auto;max-width:245px;image-rendering:pixelated}:host span{font-size:.875rem;color:#4a594d}',
+    ':host img.native-size{width:auto;max-width:100%}',
   ],
 })
 export class QrComponent {
   value = input.required<string>()
   description = input.required<string>()
   testId = input('')
+  nativeSize = input(false)
   image = signal('')
   status = signal('Generando QR…')
   constructor() {
     effect((onCleanup) => {
       const content = this.value()
+      const size = this.nativeSize() ? { scale: 4 } : { width: 440 }
       let active = true
       this.image.set('')
       this.status.set('Generando QR…')
       import('qrcode')
         .then((module) =>
           module.default.toDataURL(content, {
-            width: 440,
+            ...size,
             margin: 4,
             errorCorrectionLevel: 'M',
             color: { dark: '#15271d', light: '#ffffff' },
@@ -71,16 +74,21 @@ export class QrComponent {
     ':host{display:block}video{display:block;width:100%;max-height:300px;object-fit:cover;border-radius:8px;margin-bottom:12px}video[hidden]{display:none}.camera-note{font-size:.88rem;margin:.75rem 0 0;color:#d4dfd4}',
   ],
 })
-export class CameraComponent implements OnDestroy {
+export class CameraComponent implements AfterViewInit, OnDestroy {
   private readonly scanSignals = inject(ScanSignals)
   @ViewChild('video', { static: true }) video!: ElementRef<HTMLVideoElement>
   scanned = output<string>()
+  autoStart = input(false)
   active = signal(false)
   starting = signal(false)
   message = signal('')
   private stream?: MediaStream
   private task = 0
   private generation = 0
+
+  ngAfterViewInit() {
+    if (this.autoStart()) void this.start()
+  }
 
   async start() {
     this.scanSignals.prepare()

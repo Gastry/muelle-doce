@@ -49,6 +49,17 @@ export class ReceptionService implements OnDestroy {
   private timer = 0
   private generation = 0
   private syncing = false
+  private pairingSample?: Promise<string>
+
+  pairingSampleId(): Promise<string> {
+    this.pairingSample ??= this.request<Reception>('/api/sessions', 'POST')
+      .then(reception => reception.id)
+      .catch(error => {
+        this.pairingSample = undefined
+        throw error
+      })
+    return this.pairingSample
+  }
 
   async open(id: string | null): Promise<Reception> {
     const epoch = ++this.generation

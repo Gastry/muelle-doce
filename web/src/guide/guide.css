@@ -41,6 +41,11 @@
 .lab-head, .readings { display: flex; align-items: center; gap: 18px; }
 .lab-head { justify-content: space-between; }
 .lab-head img { border-radius: 4px; background: white; }
+.guide-label { display: grid; justify-items: end; gap: 2px; }
+.guide-label .pair-link { color: var(--lime); }
+@media (max-width: 560px) {
+  .lab-head { flex-wrap: wrap; gap: 10px; }
+}
 .lab-label { color: var(--lime); font: 650 12px/1.3 var(--mono); }
 .lab h2 { margin-top: 5px; font-size: clamp(29px, 3vw, 43px); }
 .lab > p { margin: 18px 0; color: #e2e8dd; }

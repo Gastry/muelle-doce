@@ -1,3 +1,6 @@
+@if (isPairPage) {
+  <main class="pair-embed"><dock-pair-panel parcel="MD-011" /></main>
+} @else {
 <header class="mast">
   <div class="wrap mast-inner">
     <a class="brand" href="/" aria-label="Muelle Doce, inicio">
@@ -50,7 +53,7 @@
 </header>
 
 @if (isGuide) {
-  <dock-guide></dock-guide>
+  <dock-guide (linkTerminal)="openPairing($event, 'MD-011')" />
 } @else if (loading() || !session()) {
   <main class="wrap loading">
     <p class="eyebrow">Muelle Doce</p>
@@ -84,7 +87,7 @@
           <h1>Recepción de mercancías</h1>
         </div>
         <div class="page-actions">
-          <button class="btn ink" type="button" data-testid="pair-open" (click)="show('pair')">
+          <button class="btn ink" type="button" data-testid="pair-open" aria-haspopup="dialog" (click)="openPairing(s.id)">
             <span class="phone-icon" aria-hidden="true"></span>
             Conectar móvil
           </button>
@@ -291,7 +294,7 @@
             <p>
               Enfoca una etiqueta del manifiesto. Podrás revisar el código y el estado antes de guardarlo.
             </p>
-            <dock-camera #camera (scanned)="cameraRead($event)"></dock-camera>
+            <dock-camera #camera [autoStart]="scanOnArrival()" (scanned)="cameraRead($event)"></dock-camera>
             <button type="button" class="sample-link" aria-haspopup="dialog" [disabled]="busy()" (click)="camera.stop(); show('label')">
               <span class="qr-icon" aria-hidden="true">▦</span>
               Probar con una etiqueta de ejemplo
@@ -436,35 +439,6 @@
     </button>
   </div>
   @switch (modal()) {
-    @case ('pair') {
-      <h2 id="modal-heading">Conectar un móvil</h2>
-      <p>Abre la cámara del móvil y apunta a este QR. El terminal se unirá a esta recepción.</p>
-      <div class="qr-sheet">
-        <dock-qr
-          [value]="pairingUrl()"
-          description="QR de acceso al terminal de esta recepción"
-          testId="pair-qr"
-        ></dock-qr>
-      </div>
-      <label class="field-label" for="session-link">Enlace al terminal</label>
-      <input
-        #sessionLink
-        id="session-link"
-        class="link-field"
-        [value]="pairingUrl()"
-        readonly
-        (focus)="sessionLink.select()"
-      />
-      <div class="dialog-actions">
-        <button type="button" class="btn lime" (click)="show('label')">
-          <span class="qr-icon" aria-hidden="true">▦</span> Mostrar QR de prueba
-        </button>
-        <button type="button" class="btn outline" (click)="copyLink()">
-          {{ copied() ? 'Enlace copiado' : 'Copiar enlace' }}
-        </button>
-        <a class="btn outline" [href]="pairingUrl()" target="_blank" rel="noopener">Abrir en otra pestaña</a>
-      </div>
-    }
     @case ('label') {
       <h2 id="modal-heading">QR de prueba</h2>
       <p>{{ view() === 'operario'
@@ -502,6 +476,8 @@
           [description]="'Etiqueta QR de ' + selection()"
           testId="label-qr"
         ></dock-qr>
+        <button type="button" class="pair-link" aria-haspopup="dialog"
+          (click)="openPairing(session()?.id, selection())">Enlazar terminal móvil</button>
       </div>
     }
     @case ('detail') {
@@ -592,3 +568,22 @@
     <p class="feedback error" role="alert">{{ actionError() }}</p>
   }
 </dialog>
+
+<dialog #pairDialog class="dialog" aria-labelledby="pair-title"
+  (close)="!pairDialog.open && pairing.set(null)">
+  <div class="dialog-head">
+    <h2 id="pair-title">Enlazar terminal móvil</h2>
+    <button type="button" class="x" aria-label="Cerrar diálogo" autofocus (click)="pairDialog.close()">×</button>
+  </div>
+  @if (pairing(); as context) {
+    <dock-pair-panel [sessionId]="context.id" [parcel]="context.parcel ?? ''" />
+    <div class="dialog-actions">
+      @if (context.parcel) {
+        <button type="button" class="btn lime" (click)="pairDialog.close()">Volver a la etiqueta {{ context.parcel }}</button>
+      } @else {
+        <button type="button" class="btn lime" (click)="pairDialog.close(); show('label')">Mostrar QR de prueba</button>
+      }
+    </div>
+  }
+</dialog>
+}

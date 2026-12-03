@@ -13,7 +13,11 @@
     <article class="lab" aria-labelledby="lab-title">
       <header class="lab-head">
         <div><p class="lab-label">Prueba en vivo</p><h2 id="lab-title">Doble escaneo</h2></div>
-        <img src="/presentacion/etiqueta.png" width="72" height="72" alt="Etiqueta QR del bulto MD-011" />
+        <div class="guide-label">
+          <img src="/presentacion/etiqueta.png" width="72" height="72" alt="Etiqueta QR del bulto MD-011" />
+          <button type="button" aria-haspopup="dialog" class="pair-link" [disabled]="pending()"
+            (click)="linkTerminal.emit(result()?.id)">Enlazar terminal móvil</button>
+        </div>
       </header>
       <p>Envía dos peticiones reales para <strong>MD-011</strong> a la vez. Verás ambas respuestas y el historial de una recepción nueva.</p>
       <button type="button" class="btn lime" data-testid="guide-run" (click)="run()" [disabled]="pending()">

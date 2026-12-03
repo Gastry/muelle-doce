@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core'
+import { Component, inject, output, signal } from '@angular/core'
 import { ReceptionService } from '../session'
 
 @Component({
@@ -7,6 +7,7 @@ import { ReceptionService } from '../session'
   styleUrl: './guide.css',
 })
 export class GuideComponent {
+  readonly linkTerminal = output<string | undefined>()
   private readonly api = inject(ReceptionService)
   readonly pending = signal(false)
   readonly error = signal('')

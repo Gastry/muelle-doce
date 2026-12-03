@@ -1088,6 +1088,17 @@ body:has(dialog[open]) {
   border-radius: 0;
   border-bottom: 3px dashed #c3ccbb;
 }
+.pair-link {
+  border: 0;
+  padding: 5px 0;
+  background: transparent;
+  color: var(--green);
+  font: 600 13px/1.35 var(--display);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  cursor: pointer;
+}
+.pair-embed { background: var(--sheet); padding: 2px 6px; }
 .paper-label strong {
   font: 750 36px var(--display);
   letter-spacing: -0.05em;

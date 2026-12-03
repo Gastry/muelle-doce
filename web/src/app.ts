@@ -15,24 +15,29 @@ import { ApiError, Condition, DockEvent, Parcel, ReceptionService } from './sess
 import { ShiftComponent } from './shift/shift.component'
 import { ScanSignals } from './scan-signals'
 import { GuideComponent } from './guide/guide.component'
+import { PairPanelComponent } from './pair-panel'
 
-type Modal = 'pair' | 'label' | 'detail' | 'history' | 'close' | 'reset' | null
+type Modal = 'label' | 'detail' | 'history' | 'close' | 'reset' | null
 type View = 'supervision' | 'operario' | 'turno'
 type Filter = 'all' | Condition
 
 @Component({
   selector: 'app-root',
-  imports: [FormsModule, QrComponent, CameraComponent, LoadMapComponent, ShiftComponent, GuideComponent],
+  imports: [FormsModule, QrComponent, CameraComponent, LoadMapComponent, ShiftComponent, GuideComponent, PairPanelComponent],
   templateUrl: './app.html',
 })
 export class App implements OnInit {
   private readonly scanSignals = inject(ScanSignals)
   readonly api = inject(ReceptionService)
   readonly session = this.api.session
-  @ViewChild('dialog', { static: true }) dialog!: ElementRef<HTMLDialogElement>
+  @ViewChild('dialog') dialog!: ElementRef<HTMLDialogElement>
+  @ViewChild('pairDialog') pairDialog!: ElementRef<HTMLDialogElement>
   @ViewChild('parcelInput') parcelInput?: ElementRef<HTMLInputElement>
   readonly view = signal<View>(this.viewFromUrl())
   readonly isGuide = this.isGuideUrl()
+  readonly isPairPage = new URLSearchParams(location.search).get('view') === 'enlazar'
+  readonly pairing = signal<{ id?: string; parcel?: string } | null>(null)
+  readonly scanOnArrival = signal(false)
   readonly modal = signal<Modal>(null)
   readonly loading = signal(true)
   readonly invalidSession = signal(false)
@@ -40,7 +45,6 @@ export class App implements OnInit {
   readonly busy = signal(false)
   readonly actionError = signal('')
   readonly feedback = signal<{ text: string; tone: 'success' | 'caution' } | null>(null)
-  readonly copied = signal(false)
   readonly code = signal('')
   readonly condition = signal<'ok' | 'damaged'>('ok')
   readonly note = signal('')
@@ -57,14 +61,6 @@ export class App implements OnInit {
     )
   })
   readonly selected = computed(() => this.session()?.parcels.find((p) => p.code === this.selection()))
-  readonly pairingUrl = computed(() => {
-    const session = this.session()
-    if (!session) return ''
-    const url = new URL('/', location.origin)
-    url.searchParams.set('session', session.id)
-    url.searchParams.set('view', 'operario')
-    return url.href
-  })
   readonly percentage = computed(() => {
     const s = this.session()
     return s?.expected ? Math.round((100 * s.received) / s.expected) : 0
@@ -89,7 +85,7 @@ export class App implements OnInit {
   private bootGeneration = 0
 
   ngOnInit() {
-    if (!this.isGuide) void this.boot()
+    if (!this.isGuide && !this.isPairPage) void this.boot()
   }
 
   private isGuideUrl() {
@@ -122,6 +118,7 @@ export class App implements OnInit {
       } catch {
         /* URL retains the session */
       }
+      this.scanOnArrival.set(!fresh && this.view() === 'operario' && new URLSearchParams(location.search).get('scan') === '1')
       this.updateUrl(this.view(), session.id, true)
     } catch (e) {
       if (epoch !== this.bootGeneration) return
@@ -137,6 +134,7 @@ export class App implements OnInit {
       return
     }
     if (this.busy()) return
+    this.scanOnArrival.set(false)
     this.dismiss()
     this.view.set(view)
     this.feedback.set(null)
@@ -147,6 +145,7 @@ export class App implements OnInit {
   }
   private updateUrl(view: View, id: string, replace: boolean) {
     const url = new URL(location.href)
+    url.searchParams.delete('scan')
     url.searchParams.set('session', id)
     if (view !== 'supervision') url.searchParams.set('view', view)
     else url.searchParams.delete('view')
@@ -155,7 +154,8 @@ export class App implements OnInit {
   }
   @HostListener('window:popstate')
   navigateBack() {
-    if (this.isGuide) return
+    if (this.isGuide || this.isPairPage) return
+    this.scanOnArrival.set(false)
     this.dismiss()
     this.view.set(this.viewFromUrl())
     this.feedback.set(null)
@@ -169,7 +169,6 @@ export class App implements OnInit {
   show(modal: Exclude<Modal, null>, code?: string) {
     this.modal.set(modal)
     this.actionError.set('')
-    this.copied.set(false)
     if (modal === 'label' || modal === 'detail') {
       const parcel = this.firstPending() ?? this.firstReceived() ?? this.session()?.parcels[0]
       this.selection.set(code ?? parcel?.code ?? '')
@@ -193,13 +192,9 @@ export class App implements OnInit {
   cancelDialog(event: Event) {
     if (this.busy()) event.preventDefault()
   }
-  async copyLink() {
-    try {
-      await navigator.clipboard.writeText(this.pairingUrl())
-      this.copied.set(true)
-    } catch {
-      this.actionError.set('Selecciona el enlace de la sesión y cópialo desde tu navegador.')
-    }
+  openPairing(id?: string, parcel?: string) {
+    this.pairing.set({ id, parcel })
+    this.pairDialog.nativeElement.showModal()
   }
   time(value: string | null) {
     return value ? this.timeFormat.format(new Date(value)) : '—'
