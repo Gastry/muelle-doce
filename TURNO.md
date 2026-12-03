@@ -1,0 +1,17 @@
+# Centro de operaciones · contrato de aceptación
+
+Cada sesión v1 dispone de su propio turno de almacén. Supervisión puede prever un retraso en la descarga de REC-042, comparar dos decisiones y confirmar un plan. El recuento y las etiquetas de REC-042 siguen en la recepción existente. Las otras seis cargas son citas de planificación del turno.
+
+## Datos y algoritmo común
+
+El minuto 0 son las 08:00 del turno de muestra. Muelles A y B para carga ambiente, C para frío. Plan inicial (referencia, muelle, inicio, fin): REC-042 A 0 60, REC-043 A 60 105, REC-044 A 105 135, REC-045 B 0 60, REC-046 B 120 165, REC-047 C 0 60, REC-048 C 75 120. Referencias 042, 045 y 047 descargando; resto previstas. Sin solapes, duraciones positivas. Estado inicial de revisión 1. Campos de carga: {ref,dock,start,end,kind:"ambient"|"cold",status:"unloading"|"planned"}.
+
+Un retraso positivo de 15, 30, 45 o 60 minutos extiende el final de REC-042. Se recolocan las cargas previstas del mismo muelle por inicio y referencia. Las demás citas se consideran fijas. Cada cita busca el primer hueco desde su inicio vigente, manteniendo su duración y la cadena de frío. En el plan "keep" se mantiene el muelle; en "balance" se elige el inicio más temprano en un muelle compatible, favoreciendo el muelle anterior y luego el código de muelle en un empate. Los intervalos son semiabiertos. El algoritmo es una heurística determinista. Máximo de extensión acumulada: el fin de REC-042 no puede superar el minuto 300 (409). Métrica de espera: suma de los minutos de desplazamiento de inicio respecto al plan vigente de las cargas previstas. Cambiar solo el muelle cuenta como reasignación pero añade cero espera.
+
+## HTTP
+
+Recurso /api/sessions/{id}/shift. GET devuelve 200 {revision,loads,history} y ETag fuerte numérico entre comillas, p. ej. "1". history, más reciente primero: [{revision,at,delay,strategy,reason,waitMinutes,moved}]. loads ordenadas por ref. POST /shift/preview con JSON {delay:30} responde 200 {revision,delay,plans:[{strategy:"keep",waitMinutes,moved,loads},{strategy:"balance",waitMinutes,moved,loads}]}, ETag del plan base. La simulación no escribe. POST /shift/decisions valida JSON {delay:30,strategy:"balance",reason:"..."} y exige If-Match con el único ETag fuerte emitido. Para escribir, razón de 3 a 160 caracteres tras trim. Un envío válido recalcula en el servidor (sin aceptar movimientos del cliente), guarda todo una vez en una transacción e incrementa revision. Responde 200 con nueva instantánea y ETag. Ausencia de precondición: 428; precondición inválida, comodín, débil o antigua: 412. Dos operaciones contra la misma revisión: exactamente un 200 y un 412. Errores de este módulo como application/problem+json con status,title,detail. Datos inválidos: 400. Sesión inexistente: 404. La implementación ASP.NET Core conserva SignalR para invalidar el grupo al confirmar (la UI también se reconcilia mediante GET).
+
+## Hitos observables
+
+Retraso de 30 minutos sobre el primer plan: mantener muelle produce 60 minutos de espera total y 0 cambios de muelle, equilibrar mueve REC-043 a B a las 09:00 y conserva 0 minutos de espera. Ningún plan toca las citas de frío. Un navegador que confirma un borrador obsoleto debe mostrar el conflicto, permitir volver a simular y preservar el resultado confirmado por la otra persona. El historial y el plan sobreviven a la recarga. Debe funcionar en tablet y con teclado. La aceptación contrasta tanto el motor SQL como el adaptador público. La demo y la presentación deben indicar el motor activo.
