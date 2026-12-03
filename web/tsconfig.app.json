@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "preserve", "moduleResolution": "bundler", "lib": ["ES2022","DOM","DOM.Iterable"],
+    "strict": true, "skipLibCheck": true, "esModuleInterop": true, "useDefineForClassFields": false,
+    "experimentalDecorators": true, "isolatedModules": true
+  },
+  "angularCompilerOptions": { "strictTemplates": true },
+  "files": ["src/main.ts"]
+}
