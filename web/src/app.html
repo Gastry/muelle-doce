@@ -8,6 +8,15 @@
     <nav class="modes" aria-label="Puesto de trabajo">
       <button
         type="button"
+        data-testid="shift-open"
+        [attr.aria-current]="view() === 'turno' ? 'page' : null"
+        [disabled]="busy()"
+        (click)="changeView('turno')"
+      >
+        Turno
+      </button>
+      <button
+        type="button"
         [attr.aria-current]="view() === 'supervision' ? 'page' : null"
         [disabled]="busy()"
         (click)="changeView('supervision')"
@@ -54,7 +63,9 @@
     }
   </main>
 } @else if (session(); as s) {
-  @if (view() === 'supervision') {
+  @if (view() === 'turno') {
+    <dock-shift [sessionId]="s.id" (openReception)="changeView('supervision')"></dock-shift>
+  } @else if (view() === 'supervision') {
     <main class="wrap workspace">
       <div class="page-heading">
         <div>
@@ -64,10 +75,15 @@
           </p>
           <h1>Recepción de mercancías</h1>
         </div>
-        <button class="btn ink" type="button" data-testid="pair-open" (click)="show('pair')">
-          <span class="phone-icon" aria-hidden="true"></span>
-          Conectar móvil
-        </button>
+        <div class="page-actions">
+          <button class="btn outline" type="button" (click)="changeView('turno')">
+            Centro de operaciones
+          </button>
+          <button class="btn ink" type="button" data-testid="pair-open" (click)="show('pair')">
+            <span class="phone-icon" aria-hidden="true"></span>
+            Conectar móvil
+          </button>
+        </div>
       </div>
 
       <section class="manifest" aria-label="Estado de la recepción">

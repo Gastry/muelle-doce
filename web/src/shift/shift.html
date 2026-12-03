@@ -1,0 +1,352 @@
+<main class="wrap workspace shift">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">
+        <span class="rule"></span>
+        Planificación de muelles
+      </p>
+      <h1>Centro de operaciones</h1>
+    </div>
+    <div class="page-actions">
+      @if (current()) {
+        <button class="btn ink" type="button" (click)="focusSimulator()">Ir al simulador</button>
+      }
+      <button class="btn outline" type="button" data-testid="shift-share" (click)="share()">
+        Compartir turno
+      </button>
+    </div>
+  </div>
+  @if (current(); as version) {
+    <section class="board" aria-labelledby="schedule-title">
+      <header class="board-head">
+        <div>
+          <div class="board-meta">
+            <i></i>
+            Turno de mañana
+            <span>/</span>
+            Revisión
+            <b data-testid="shift-revision">{{ version.value.revision }}</b>
+          </div>
+          <h2 id="schedule-title">Agenda de descarga</h2>
+        </div>
+        <div class="board-toggle" aria-label="Plan que se muestra">
+          <button
+            data-testid="shift-current"
+            [attr.aria-pressed]="chartMode() === 'current'"
+            (click)="chartMode.set('current')"
+          >
+            Vigente
+          </button>
+          <button
+            data-testid="shift-proposed"
+            [attr.aria-pressed]="chartMode() === 'proposed'"
+            [disabled]="!draft()"
+            (click)="chartMode.set('proposed')"
+          >
+            Simulación
+          </button>
+        </div>
+      </header>
+      <div
+        class="chart-scroll"
+        tabindex="0"
+        role="region"
+        aria-label="Horario de los tres muelles; en pantallas pequeñas, desplázate horizontalmente"
+      >
+        <div class="chart">
+          <div class="corner">MUELLE</div>
+          <div class="axis">
+            @for (tick of ticks(); track tick) {
+              <span [style.left.%]="(100 * tick) / horizon()">{{ hour(tick) }}</span>
+            }
+          </div>
+          <div class="lane-labels">
+            @for (d of docks; track d) {
+              <div class="lane">
+                <b>{{ d }}</b>
+                <span>{{ d === 'C' ? 'Frío' : 'Ambiente' }}</span>
+              </div>
+            }
+          </div>
+          <div class="tracks" aria-label="Cargas por muelle y hora">
+            @for (tick of ticks(); track tick) {
+              <i class="grid-line" aria-hidden="true" [style.left.%]="(100 * tick) / horizon()"></i>
+            }
+            <i class="separator" aria-hidden="true"></i>
+            <i class="separator second" aria-hidden="true"></i>
+            @for (load of visibleLoads(); track load.ref) {
+              <button
+                type="button"
+                class="booking"
+                [class.cold]="load.kind === 'cold'"
+                [class.active-load]="load.status === 'unloading'"
+                [class.affected]="isChanged(load)"
+                [class.picked]="selected() === load.ref"
+                [attr.data-testid]="'shift-load-' + load.ref"
+                [attr.aria-pressed]="selected() === load.ref"
+                [attr.aria-label]="
+                  load.ref + ', muelle ' + load.dock + ', ' + hour(load.start) + ' a ' + hour(load.end)
+                "
+                [style.left.%]="(100 * load.start) / horizon()"
+                [style.width]="'calc(' + (100 * (load.end - load.start)) / horizon() + '% - 4px)'"
+                [style.top]="'calc(' + lane(load.dock) + ' * var(--lane) + 8px)'"
+                (click)="selected.set(load.ref)"
+              >
+                <strong>{{ load.ref }}</strong>
+                <span>{{ hour(load.start) }}–{{ hour(load.end) }}</span>
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+      <div class="board-foot">
+        <div class="legend">
+          <span>
+            <i class="live"></i>
+            Descargando
+          </span>
+          <span>
+            <i></i>
+            Prevista
+          </span>
+          <span>
+            <i class="frost"></i>
+            Cadena de frío
+          </span>
+        </div>
+        <span class="board-count">{{ visibleLoads().length }} cargas · 3 muelles</span>
+      </div>
+      <p class="pan-help">Desliza la agenda para ver las citas siguientes.</p>
+    </section>
+    @if (detail(); as load) {
+      <section data-testid="shift-detail" class="load-detail" aria-label="Carga seleccionada">
+        <div>
+          <p class="label">Carga seleccionada</p>
+          <strong class="ref-dark">{{ load.ref }}</strong>
+        </div>
+        <div>
+          <p class="label">Asignación</p>
+          <strong>Muelle {{ load.dock }} · {{ load.kind === 'cold' ? 'Frío' : 'Ambiente' }}</strong>
+        </div>
+        <div>
+          <p class="label">Horario</p>
+          <strong>
+            {{ hour(load.start) }}–{{ hour(load.end) }}
+            <small>({{ load.end - load.start }} min)</small>
+          </strong>
+        </div>
+        <div>
+          <p class="label">Estado</p>
+          <strong>{{ load.status === 'unloading' ? 'Descargando' : 'Prevista' }}</strong>
+        </div>
+        @if (load.ref === 'REC-042') {
+          <button class="text-btn" type="button" (click)="openReception.emit()">Abrir recepción</button>
+        }
+      </section>
+    }
+
+    <div class="decision-layout">
+      <section class="simulation sheet" #simulator tabindex="-1">
+        <p class="eyebrow minor">
+          <span class="rule"></span>
+          Simulador de decisiones
+        </p>
+        <h2>Retraso en REC-042</h2>
+        <p class="intro">Prolonga la descarga del muelle A y compara qué ocurre con las citas siguientes.</p>
+        <div class="sim-controls">
+          <div>
+            <label for="shift-delay">Tiempo adicional</label>
+            <select
+              id="shift-delay"
+              data-testid="shift-delay"
+              [disabled]="busy()"
+              [ngModel]="delay()"
+              (ngModelChange)="setDelay(+$event)"
+            >
+              @for (m of delays; track m) {
+                <option [value]="m">+{{ m }} minutos</option>
+              }
+            </select>
+          </div>
+          <button
+            class="btn ink"
+            data-testid="shift-preview"
+            type="button"
+            [disabled]="busy()"
+            (click)="simulate()"
+          >
+            {{ busy() ? 'Procesando…' : draft() ? 'Volver a simular' : 'Simular retraso' }}
+          </button>
+        </div>
+        @if (draft(); as preview) {
+          <div class="proposal-head">
+            <h3>Comparar decisiones</h3>
+            <span>Base r{{ preview.value.revision }}</span>
+          </div>
+          <div class="plan-options">
+            @for (plan of preview.value.plans; track plan.strategy) {
+              <button
+                type="button"
+                [attr.data-testid]="'shift-' + plan.strategy"
+                class="plan"
+                [attr.aria-pressed]="strategy() === plan.strategy"
+                (click)="selectStrategy(plan.strategy)"
+              >
+                <span class="plan-label">
+                  <i></i>
+                  {{ strategies[plan.strategy] }}
+                </span>
+                <span class="wait">
+                  <strong [attr.data-testid]="'shift-' + plan.strategy + '-wait'">
+                    {{ plan.waitMinutes }}
+                  </strong>
+                  min de espera
+                </span>
+                <small>
+                  {{ plan.moved }} {{ plan.moved === 1 ? 'carga reasignada' : 'cargas reasignadas' }}
+                </small>
+              </button>
+            }
+          </div>
+          <div class="changes">
+            <div class="changes-head">
+              <span>Carga</span>
+              <span>Antes</span>
+              <span>Propuesta</span>
+            </div>
+            @for (change of changes(); track change.after.ref) {
+              <div>
+                <strong>{{ change.after.ref }}</strong>
+                <span>
+                  {{ change.before.dock }} · {{ hour(change.before.start) }}–{{ hour(change.before.end) }}
+                </span>
+                <span>
+                  {{ change.after.dock }} · {{ hour(change.after.start) }}–{{ hour(change.after.end) }}
+                </span>
+              </div>
+            }
+          </div>
+          <p class="cold-note">
+            <i aria-hidden="true">❄</i>
+            Las cargas de frío conservan el muelle C.
+          </p>
+          <form class="confirm" (ngSubmit)="confirm()">
+            <label for="decision-reason">Motivo de la decisión</label>
+            <textarea
+              id="decision-reason"
+              data-testid="shift-reason"
+              name="reason"
+              minlength="3"
+              maxlength="160"
+              placeholder="Ej. Mantener la hora de llegada de REC-043"
+              [ngModel]="reason()"
+              (ngModelChange)="reason.set($event)"
+            ></textarea>
+            @if (stale() && !conflict()) {
+              <p class="stale">
+                El plan vigente cambió a la revisión {{ version.value.revision }}. Tu simulación conserva la
+                revisión {{ preview.value.revision }}.
+              </p>
+            }
+            <button
+              type="submit"
+              class="btn ink"
+              data-testid="shift-confirm"
+              [disabled]="busy() || conflict()"
+            >
+              Confirmar decisión
+            </button>
+          </form>
+        }
+        @if (status()) {
+          <p
+            class="feedback"
+            data-testid="shift-feedback"
+            [class.error]="danger()"
+            [attr.role]="danger() ? 'alert' : 'status'"
+          >
+            {{ status() }}
+          </p>
+        }
+      </section>
+      <section class="sheet audit" data-testid="shift-history">
+        <p class="eyebrow minor">
+          <span class="rule"></span>
+          Registro del turno
+        </p>
+        <h2>Decisiones confirmadas</h2>
+        @if (version.value.history.length) {
+          <ol>
+            @for (event of version.value.history; track event.revision) {
+              <li>
+                <div class="audit-head">
+                  <b>r{{ event.revision }}</b>
+                  <time [attr.datetime]="event.at">{{ when(event) }}</time>
+                </div>
+                <h3>{{ strategies[event.strategy] }}</h3>
+                <p class="audit-reason">{{ event.reason }}</p>
+                <p class="audit-facts">
+                  +{{ event.delay }} min de descarga · {{ event.waitMinutes }} min de espera ·
+                  {{ event.moved }} cambios de muelle
+                </p>
+              </li>
+            }
+          </ol>
+          <button
+            type="button"
+            data-testid="shift-export"
+            class="btn small outline"
+            (click)="exportHistory()"
+          >
+            Descargar historial CSV
+          </button>
+        } @else {
+          <div class="initial-record">
+            <span class="record-dot"></span>
+            <div>
+              <strong>Plan inicial del turno</strong>
+              <p>El registro recogerá el motivo y el efecto de cada decisión confirmada.</p>
+            </div>
+          </div>
+        }
+        <div class="engine">
+          <span class="engine-lamp"></span>
+          <div>
+            <p class="label">Motor de esta sesión</p>
+            <b>{{ apiState.storage() || 'Consultando…' }}</b>
+          </div>
+        </div>
+      </section>
+    </div>
+  } @else if (!networkError()) {
+    <p class="sheet">Cargando la agenda…</p>
+  }
+  @if (networkError()) {
+    <div class="feedback error" role="alert">
+      {{ networkError() }}
+      <button class="text-btn" type="button" (click)="refresh()">Reintentar</button>
+    </div>
+  }
+</main>
+<dialog #shareDialog class="dialog" aria-labelledby="share-title" (close)="sharing.set(false)">
+  <div class="dialog-head">
+    <span class="eyebrow">Muelle Doce / turno</span>
+    <button type="button" class="x" aria-label="Cerrar diálogo" (click)="hideShare()">×</button>
+  </div>
+  <h2 id="share-title">Compartir este turno</h2>
+  <p>
+    Abre el enlace o escanea el QR desde otro navegador. Ambos puestos verán la misma agenda y sus decisiones
+    confirmadas.
+  </p>
+  @if (sharing()) {
+    <div class="qr-sheet">
+      <dock-qr [value]="shareUrl()" description="Abrir este turno en otro dispositivo"></dock-qr>
+    </div>
+  }
+  <label class="field-label" for="shift-link">Enlace al turno</label>
+  <input id="shift-link" class="link-field" [value]="shareUrl()" readonly (focus)="link.select()" #link />
+  <div class="dialog-actions">
+    <button class="btn ink" (click)="copyShare()">{{ copied() ? 'Enlace copiado' : 'Copiar enlace' }}</button>
+    <a class="btn outline" [href]="shareUrl()" target="_blank" rel="noopener">Abrir otra consola</a>
+  </div>
+</dialog>

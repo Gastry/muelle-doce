@@ -1412,3 +1412,9 @@ body:has(dialog[open]) {
     animation: none !important;
   }
 }
+.page-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}

@@ -42,6 +42,8 @@ export class ApiError extends Error {
 @Injectable({ providedIn: 'root' })
 export class ReceptionService implements OnDestroy {
   readonly session = signal<Reception | null>(null)
+  readonly storage = signal('')
+  readonly invalidation = signal(0)
   readonly connection = signal<'joining' | 'live' | 'poll' | 'offline'>('joining')
   private hub: HubConnection | null = null
   private timer = 0
@@ -52,6 +54,7 @@ export class ReceptionService implements OnDestroy {
     const epoch = ++this.generation
     this.disconnect()
     this.session.set(null)
+    this.storage.set('')
     this.connection.set('joining')
     const value = id
       ? await this.request<Reception>('/api/sessions/' + encodeURIComponent(id))
@@ -113,8 +116,10 @@ export class ReceptionService implements OnDestroy {
 
   private async connect(epoch: number, id: string) {
     try {
-      const capabilities = await this.request<{ signalR: boolean }>('/api/capabilities')
-      if (!capabilities.signalR || epoch !== this.generation) return
+      const capabilities = await this.request<{ signalR: boolean; storage: string }>('/api/capabilities')
+      if (epoch !== this.generation) return
+      this.storage.set(capabilities.storage)
+      if (!capabilities.signalR) return
       const { HubConnectionBuilder, LogLevel } = await import('@microsoft/signalr')
       if (epoch !== this.generation) return
       const hub = new HubConnectionBuilder()
@@ -123,7 +128,11 @@ export class ReceptionService implements OnDestroy {
         .configureLogging(LogLevel.Error)
         .build()
       this.hub = hub
-      hub.on('changed', () => void this.sync(epoch))
+      hub.on('changed', () => {
+        if (epoch !== this.generation) return
+        this.invalidation.update((value) => value + 1)
+        void this.sync(epoch)
+      })
       hub.onreconnecting(() => {
         if (epoch === this.generation) this.connection.set('poll')
       })

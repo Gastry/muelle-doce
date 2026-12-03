@@ -12,14 +12,15 @@ import { FormsModule } from '@angular/forms'
 import { CameraComponent, QrComponent } from './qr.component'
 import { LoadMapComponent } from './load-map.component'
 import { ApiError, Condition, DockEvent, Parcel, ReceptionService } from './session'
+import { ShiftComponent } from './shift/shift.component'
 
 type Modal = 'pair' | 'label' | 'detail' | 'history' | 'close' | 'reset' | null
-type View = 'supervision' | 'operario'
+type View = 'supervision' | 'operario' | 'turno'
 type Filter = 'all' | Condition
 
 @Component({
   selector: 'app-root',
-  imports: [FormsModule, QrComponent, CameraComponent, LoadMapComponent],
+  imports: [FormsModule, QrComponent, CameraComponent, LoadMapComponent, ShiftComponent],
   templateUrl: './app.html',
 })
 export class App implements OnInit {
@@ -83,7 +84,8 @@ export class App implements OnInit {
   }
 
   private viewFromUrl(): View {
-    return new URLSearchParams(location.search).get('view') === 'operario' ? 'operario' : 'supervision'
+    const requested = new URLSearchParams(location.search).get('view')
+    return requested === 'turno' || requested === 'operario' ? requested : 'supervision'
   }
   private stored(): string | null {
     try {
@@ -129,7 +131,7 @@ export class App implements OnInit {
   private updateUrl(view: View, id: string, replace: boolean) {
     const url = new URL(location.href)
     url.searchParams.set('session', id)
-    if (view === 'operario') url.searchParams.set('view', view)
+    if (view !== 'supervision') url.searchParams.set('view', view)
     else url.searchParams.delete('view')
     if (replace) history.replaceState(null, '', url)
     else if (location.href !== url.href) history.pushState(null, '', url)
