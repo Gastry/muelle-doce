@@ -57,7 +57,8 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
         var supervisor = await Page(desktop, options.Site);
         var count = supervisor.GetByTestId("received-count");
         await Expect(count).ToHaveTextAsync("10", new() { Timeout = 45_000 });
-        Verified("Sesión nueva visible con 10 bultos");
+        await SwitchWorkstations(supervisor);
+        Verified("Sesión nueva con diez bultos, compartida al recorrer los tres puestos con teclado");
         await Photo(supervisor, "supervision.png");
         await Manifest(supervisor);
 
@@ -85,6 +86,32 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
         if (options.Presentation) await Presentation(supervisor);
         if (options.WebKit) await Tablet(playwright);
         Require(errors.IsEmpty, string.Join(Environment.NewLine, errors));
+    }
+
+    private static async Task SwitchWorkstations(IPage page)
+    {
+        var navigation = page.GetByRole(AriaRole.Navigation, new() { Name = "Cambiar de puesto" });
+        await Expect(navigation).ToBeInViewportAsync();
+        await Expect(navigation.GetByRole(AriaRole.Button)).ToHaveCountAsync(3);
+        var session = HttpUtility.ParseQueryString(new Uri(page.Url).Query)["session"];
+        Require(Guid.TryParse(session, out _), "El selector debe abrirse con una sesión válida.");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Muelle Doce, inicio" }).FocusAsync();
+        var views = new[] {
+            ("Turno", "Centro de operaciones"), ("Supervisión", "Recepción de mercancías"), ("Terminal", "Terminal de lectura")
+        };
+        foreach (var (name, heading) in views)
+        {
+            await page.Keyboard.PressAsync("Tab");
+            var button = navigation.GetByRole(AriaRole.Button, new() { Name = name, Exact = true });
+            await Expect(button).ToBeFocusedAsync();
+            await page.Keyboard.PressAsync("Enter");
+            await Expect(navigation.Locator("[aria-current='page']")).ToHaveTextAsync(name);
+            await Expect(page.GetByRole(AriaRole.Heading, new() { Name = heading, Level = 1 })).ToBeVisibleAsync();
+            Require(HttpUtility.ParseQueryString(new Uri(page.Url).Query)["session"] == session, "Cambiar de puesto cambió la sesión.");
+        }
+        await page.Keyboard.PressAsync("Shift+Tab");
+        await page.Keyboard.PressAsync("Enter");
+        await Expect(navigation.Locator("[aria-current='page']")).ToHaveTextAsync("Supervisión");
     }
 
     private async Task Manifest(IPage page)
