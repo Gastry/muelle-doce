@@ -1,124 +1,181 @@
-import { Injectable, OnDestroy, signal } from '@angular/core';
-import type { HubConnection } from '@microsoft/signalr';
+import { Injectable, OnDestroy, signal } from '@angular/core'
+import type { HubConnection } from '@microsoft/signalr'
 
-export type Condition = 'pending' | 'ok' | 'damaged';
-export interface Parcel { code: string; condition: Condition; note: string; at: string | null }
-export interface DockEvent { kind: 'opened' | 'scan' | 'close'; code: string; note: string; at: string }
-export interface Reception {
-  id: string; reference: string; expected: number; received: number; damaged: number; closed: boolean;
-  closeNote: string; parcels: Parcel[]; events: DockEvent[]
+export type Condition = 'pending' | 'ok' | 'damaged'
+export interface Parcel {
+  code: string
+  condition: Condition
+  note: string
+  at: string | null
 }
-export interface ScanResult { outcome: 'registered' | 'duplicate'; session: Reception }
+export interface DockEvent {
+  kind: 'opened' | 'scan' | 'close'
+  code: string
+  note: string
+  at: string
+}
+export interface Reception {
+  id: string
+  reference: string
+  expected: number
+  received: number
+  damaged: number
+  closed: boolean
+  closeNote: string
+  parcels: Parcel[]
+  events: DockEvent[]
+}
+export interface ScanResult {
+  outcome: 'registered' | 'duplicate'
+  session: Reception
+}
 
 export class ApiError extends Error {
-  constructor(readonly status: number, message: string) { super(message) }
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message)
+  }
 }
 
 @Injectable({ providedIn: 'root' })
 export class ReceptionService implements OnDestroy {
-  readonly session = signal<Reception | null>(null);
-  readonly connection = signal<'joining' | 'live' | 'poll' | 'offline'>('joining');
-  private hub: HubConnection | null = null;
-  private timer = 0;
-  private generation = 0;
-  private syncing = false;
+  readonly session = signal<Reception | null>(null)
+  readonly connection = signal<'joining' | 'live' | 'poll' | 'offline'>('joining')
+  private hub: HubConnection | null = null
+  private timer = 0
+  private generation = 0
+  private syncing = false
 
   async open(id: string | null): Promise<Reception> {
-    const epoch = ++this.generation;
-    this.disconnect();
-    this.session.set(null);
-    this.connection.set('joining');
+    const epoch = ++this.generation
+    this.disconnect()
+    this.session.set(null)
+    this.connection.set('joining')
     const value = id
       ? await this.request<Reception>('/api/sessions/' + encodeURIComponent(id))
-      : await this.request<Reception>('/api/sessions', 'POST');
+      : await this.request<Reception>('/api/sessions', 'POST')
     if (epoch === this.generation) {
-      this.session.set(value);
-      this.connection.set('poll');
+      this.session.set(value)
+      this.connection.set('poll')
       this.timer = window.setInterval(() => {
-        if (!document.hidden) void this.sync(epoch);
-      }, 2200);
-      void this.connect(epoch, value.id);
+        if (!document.hidden) void this.sync(epoch)
+      }, 2200)
+      void this.connect(epoch, value.id)
     }
-    return value;
+    return value
   }
 
   async register(code: string, condition: 'ok' | 'damaged', note: string): Promise<ScanResult> {
-    const url = this.sessionUrl();
-    const result = await this.request<ScanResult>(url + '/scans', 'POST', { code, condition, note });
-    this.apply(result.session);
-    return result;
+    const url = this.sessionUrl()
+    const result = await this.request<ScanResult>(url + '/scans', 'POST', { code, condition, note })
+    this.apply(result.session)
+    return result
   }
 
   async close(note: string): Promise<void> {
-    this.apply(await this.request<Reception>(this.sessionUrl() + '/close', 'POST', { note }));
+    this.apply(await this.request<Reception>(this.sessionUrl() + '/close', 'POST', { note }))
   }
 
   async sync(epoch = this.generation): Promise<void> {
-    if (!this.session() || this.syncing || epoch !== this.generation) return;
-    this.syncing = true;
+    if (!this.session() || this.syncing || epoch !== this.generation) return
+    this.syncing = true
     try {
-      const current = await this.request<Reception>(this.sessionUrl());
-      if (epoch !== this.generation) return;
-      this.apply(current);
-      this.connection.set(this.hub?.state === 'Connected' ? 'live' : 'poll');
+      const current = await this.request<Reception>(this.sessionUrl())
+      if (epoch !== this.generation) return
+      this.apply(current)
+      this.connection.set(this.hub?.state === 'Connected' ? 'live' : 'poll')
     } catch {
-      if (epoch === this.generation) this.connection.set('offline');
-    } finally { this.syncing = false }
+      if (epoch === this.generation) this.connection.set('offline')
+    } finally {
+      this.syncing = false
+    }
   }
 
   private apply(incoming: Reception) {
-    const current = this.session();
-    if (current?.id !== incoming.id || current.received > incoming.received || (current.closed && !incoming.closed)) return;
-    if (current.received !== incoming.received || current.closed !== incoming.closed) this.session.set(incoming);
+    const current = this.session()
+    if (
+      current?.id !== incoming.id ||
+      current.received > incoming.received ||
+      (current.closed && !incoming.closed)
+    )
+      return
+    if (current.received !== incoming.received || current.closed !== incoming.closed)
+      this.session.set(incoming)
   }
 
   private sessionUrl() {
-    const session = this.session();
-    if (!session) throw new Error('Abre una recepción para continuar.');
-    return '/api/sessions/' + encodeURIComponent(session.id);
+    const session = this.session()
+    if (!session) throw new Error('Abre una recepción para continuar.')
+    return '/api/sessions/' + encodeURIComponent(session.id)
   }
 
   private async connect(epoch: number, id: string) {
     try {
-      const capabilities = await this.request<{signalR: boolean}>('/api/capabilities');
-      if (!capabilities.signalR || epoch !== this.generation) return;
-      const { HubConnectionBuilder, LogLevel } = await import('@microsoft/signalr');
-      if (epoch !== this.generation) return;
-      const hub = new HubConnectionBuilder().withUrl('/hubs/recepciones').withAutomaticReconnect().configureLogging(LogLevel.Error).build();
-      this.hub = hub;
-      hub.on('changed', () => void this.sync(epoch));
-      hub.onreconnecting(() => { if (epoch === this.generation) this.connection.set('poll') });
+      const capabilities = await this.request<{ signalR: boolean }>('/api/capabilities')
+      if (!capabilities.signalR || epoch !== this.generation) return
+      const { HubConnectionBuilder, LogLevel } = await import('@microsoft/signalr')
+      if (epoch !== this.generation) return
+      const hub = new HubConnectionBuilder()
+        .withUrl('/hubs/recepciones')
+        .withAutomaticReconnect()
+        .configureLogging(LogLevel.Error)
+        .build()
+      this.hub = hub
+      hub.on('changed', () => void this.sync(epoch))
+      hub.onreconnecting(() => {
+        if (epoch === this.generation) this.connection.set('poll')
+      })
       hub.onreconnected(async () => {
-        if (epoch !== this.generation) return;
-        try { await hub.invoke('Join', id); await this.sync(epoch) } catch { this.connection.set('poll') }
-      });
-      await hub.start();
-      await hub.invoke('Join', id);
-      if (epoch === this.generation) this.connection.set('live');
-    } catch { if (epoch === this.generation) this.connection.set('poll') }
+        if (epoch !== this.generation) return
+        try {
+          await hub.invoke('Join', id)
+          await this.sync(epoch)
+        } catch {
+          this.connection.set('poll')
+        }
+      })
+      await hub.start()
+      await hub.invoke('Join', id)
+      if (epoch === this.generation) this.connection.set('live')
+    } catch {
+      if (epoch === this.generation) this.connection.set('poll')
+    }
   }
 
   private async request<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
-    let response: Response;
+    let response: Response
     try {
       response = await fetch(url, {
-        method, cache: 'no-store', signal: AbortSignal.timeout(20000),
-        headers: body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body)
-      });
-    } catch { throw new Error('No se pudo contactar con el servicio. Comprueba la conexión y vuelve a intentarlo.') }
-    if (!response.ok) {
-      const payload = await response.json().catch(() => null);
-      throw new ApiError(response.status, payload?.message || 'El servicio no pudo completar la operación.');
+        method,
+        cache: 'no-store',
+        signal: AbortSignal.timeout(20000),
+        headers:
+          body === undefined
+            ? { Accept: 'application/json' }
+            : { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      })
+    } catch {
+      throw new Error('No se pudo contactar con el servicio. Comprueba la conexión y vuelve a intentarlo.')
     }
-    if (!(response.headers.get('Content-Type') || '').includes('json')) throw new Error('La API de recepciones todavía no está disponible.');
-    return await response.json() as T;
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null)
+      throw new ApiError(response.status, payload?.message || 'El servicio no pudo completar la operación.')
+    }
+    if (!(response.headers.get('Content-Type') || '').includes('json'))
+      throw new Error('La API de recepciones todavía no está disponible.')
+    return (await response.json()) as T
   }
 
   private disconnect() {
-    window.clearInterval(this.timer);
-    if (this.hub) void this.hub.stop().catch(() => {});
-    this.hub = null;
+    window.clearInterval(this.timer)
+    if (this.hub) void this.hub.stop().catch(() => {})
+    this.hub = null
   }
-  ngOnDestroy() { this.generation++; this.disconnect() }
+  ngOnDestroy() {
+    this.generation++
+    this.disconnect()
+  }
 }

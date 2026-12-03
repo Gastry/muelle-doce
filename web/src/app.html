@@ -1,116 +1,542 @@
 <header class="mast">
   <div class="wrap mast-inner">
-    <a class="brand" href="/" aria-label="Muelle Doce, inicio"><img src="/muelle.svg" width="38" height="38" alt="">Muelle Doce<span>.</span></a>
+    <a class="brand" href="/" aria-label="Muelle Doce, inicio">
+      <img src="/muelle.svg" width="38" height="38" alt="" />
+      Muelle Doce
+      <span>.</span>
+    </a>
     <nav class="modes" aria-label="Puesto de trabajo">
-      <button type="button" [attr.aria-current]="view()==='supervision'?'page':null" [disabled]="busy()" (click)="changeView('supervision')">Supervisión</button>
-      <button type="button" data-testid="operator-open" [attr.aria-current]="view()==='operario'?'page':null" [disabled]="busy()" (click)="changeView('operario')">Terminal</button>
+      <button
+        type="button"
+        [attr.aria-current]="view() === 'supervision' ? 'page' : null"
+        [disabled]="busy()"
+        (click)="changeView('supervision')"
+      >
+        Supervisión
+      </button>
+      <button
+        type="button"
+        data-testid="operator-open"
+        [attr.aria-current]="view() === 'operario' ? 'page' : null"
+        [disabled]="busy()"
+        (click)="changeView('operario')"
+      >
+        Terminal
+      </button>
     </nav>
-    <div class="links"><a href="/presentacion/">Cómo se hizo</a><a href="https://github.com/Gastry/muelle-doce">GitHub <span aria-hidden="true">↗</span></a></div>
+    <div class="links">
+      <a href="/presentacion/">Cómo se hizo</a>
+      <a href="https://github.com/Gastry/muelle-doce">
+        GitHub
+        <span aria-hidden="true">↗</span>
+      </a>
+    </div>
   </div>
 </header>
 
 @if (loading() || !session()) {
-  <main class="wrap loading"><p class="eyebrow">Muelle Doce</p>
-    <h1>{{loading()?'Abriendo recepción…':invalidSession()?'Sesión no disponible':'No se pudo abrir la recepción'}}</h1>
-    @if (bootError()) { <p role="alert">{{bootError()}}</p><button class="btn ink" (click)="boot(invalidSession())">{{invalidSession()?'Abrir otra recepción':'Reintentar conexión'}}</button> }
+  <main class="wrap loading">
+    <p class="eyebrow">Muelle Doce</p>
+    <h1>
+      {{
+        loading()
+          ? 'Abriendo recepción…'
+          : invalidSession()
+            ? 'Sesión no disponible'
+            : 'No se pudo abrir la recepción'
+      }}
+    </h1>
+    @if (bootError()) {
+      <p role="alert">{{ bootError() }}</p>
+      <button class="btn ink" (click)="boot(invalidSession())">
+        {{ invalidSession() ? 'Abrir otra recepción' : 'Reintentar conexión' }}
+      </button>
+    }
   </main>
 } @else if (session(); as s) {
-  @if(view()==='supervision') {
+  @if (view() === 'supervision') {
     <main class="wrap workspace">
       <div class="page-heading">
-        <div><p class="eyebrow"><span class="rule"></span> Control de almacén</p><h1>Recepción de mercancías</h1></div>
-        <button class="btn ink" type="button" data-testid="pair-open" (click)="show('pair')"><span class="phone-icon" aria-hidden="true"></span>Conectar móvil</button>
+        <div>
+          <p class="eyebrow">
+            <span class="rule"></span>
+            Control de almacén
+          </p>
+          <h1>Recepción de mercancías</h1>
+        </div>
+        <button class="btn ink" type="button" data-testid="pair-open" (click)="show('pair')">
+          <span class="phone-icon" aria-hidden="true"></span>
+          Conectar móvil
+        </button>
       </div>
 
       <section class="manifest" aria-label="Estado de la recepción">
         <div class="manifest-data">
-          <div class="manifest-title"><span class="ref">{{s.reference}}</span><span class="state-chip"><i [class.closed]="s.closed"></i>{{s.closed?'Cerrada':'En recepción'}}</span></div>
-          <p class="measure-label">Bultos recibidos</p>
-          <div class="measure"><strong data-testid="received-count">{{s.received}}</strong><span>/ {{s.expected}}</span></div>
-          <div class="segments" role="progressbar" aria-label="Progreso de recepción" [attr.aria-valuenow]="s.received" aria-valuemin="0" [attr.aria-valuemax]="s.expected">
-            @for(p of s.parcels;track p.code){<i [class.ok]="p.condition==='ok'" [class.damaged]="p.condition==='damaged'"></i>}
+          <div class="manifest-title">
+            <span class="ref">{{ s.reference }}</span>
+            <span class="state-chip">
+              <i [class.closed]="s.closed"></i>
+              {{ s.closed ? 'Cerrada' : 'En recepción' }}
+            </span>
           </div>
-          <div class="measure-foot"><span>{{percentage()}} % recibido</span><span>{{s.expected-s.received}} pendientes <b>·</b> {{s.damaged}} dañados</span></div>
+          <p class="measure-label">Bultos recibidos</p>
+          <div class="measure">
+            <strong data-testid="received-count">{{ s.received }}</strong>
+            <span>/ {{ s.expected }}</span>
+          </div>
+          <div
+            class="segments"
+            role="progressbar"
+            aria-label="Progreso de recepción"
+            [attr.aria-valuenow]="s.received"
+            aria-valuemin="0"
+            [attr.aria-valuemax]="s.expected"
+          >
+            @for (p of s.parcels; track p.code) {
+              <i [class.ok]="p.condition === 'ok'" [class.damaged]="p.condition === 'damaged'"></i>
+            }
+          </div>
+          <div class="measure-foot">
+            <span>{{ percentage() }} % recibido</span>
+            <span>
+              {{ s.expected - s.received }} pendientes
+              <b>·</b>
+              {{ s.damaged }} dañados
+            </span>
+          </div>
         </div>
-        <div class="map-box"><div class="figure-id"><i></i> Plano de carga</div><dock-load-map [parcels]="s.parcels"></dock-load-map><span class="map-axis" aria-hidden="true">X / Y</span></div>
+        <div class="map-box">
+          <div class="figure-id">
+            <i></i>
+            Plano de carga
+          </div>
+          <dock-load-map [parcels]="s.parcels"></dock-load-map>
+          <span class="map-axis" aria-hidden="true">X / Y</span>
+        </div>
       </section>
 
       <div class="work-grid">
         <section class="parcel-panel" id="bultos">
-          <div class="panel-top"><div><p class="eyebrow minor"><span class="rule"></span> Manifiesto</p><h2>Bultos de la entrega</h2></div>
-            <button type="button" class="btn small outline" data-testid="label-open" (click)="show('label')"><span class="qr-icon" aria-hidden="true">▦</span>Ver etiquetas QR</button>
+          <div class="panel-top">
+            <div>
+              <p class="eyebrow minor">
+                <span class="rule"></span>
+                Manifiesto
+              </p>
+              <h2>Bultos de la entrega</h2>
+            </div>
+            <button type="button" class="btn small outline" data-testid="label-open" (click)="show('label')">
+              <span class="qr-icon" aria-hidden="true">▦</span>
+              Ver etiquetas QR
+            </button>
           </div>
-          <div class="filter-tools"><label class="search"><span class="magnify" aria-hidden="true"></span><input aria-label="Buscar por código de bulto" type="search" placeholder="Buscar por código" [ngModel]="query()" (ngModelChange)="query.set($event)"></label>
-            <div class="filter-label"><label for="filter">Estado</label><select id="filter" [ngModel]="filter()" (ngModelChange)="filter.set($event)">@for(f of filters;track f.value){<option [value]="f.value">{{f.label}}</option>}</select></div>
+          <div class="filter-tools">
+            <label class="search">
+              <span class="magnify" aria-hidden="true"></span>
+              <input
+                aria-label="Buscar por código de bulto"
+                type="search"
+                placeholder="Buscar por código"
+                [ngModel]="query()"
+                (ngModelChange)="query.set($event)"
+              />
+            </label>
+            <div class="filter-label">
+              <label for="filter">Estado</label>
+              <select id="filter" [ngModel]="filter()" (ngModelChange)="filter.set($event)">
+                @for (f of filters; track f.value) {
+                  <option [value]="f.value">{{ f.label }}</option>
+                }
+              </select>
+            </div>
           </div>
-          <table><thead><tr><th>Bulto</th><th>Estado</th><th>Hora</th><th><span class="sr">Detalle</span></th></tr></thead>
-            <tbody>@for(p of visible();track p.code){<tr><td class="parcel-code"><span class="box-icon" aria-hidden="true"></span>{{p.code}}</td>
-              <td><span class="status" [attr.data-condition]="p.condition"><i></i>{{labels[p.condition]}}</span></td><td class="time">{{time(p.at)}}</td>
-              <td class="end"><button type="button" class="text-btn" [attr.aria-label]="'Detalle de '+p.code" (click)="show('detail',p.code)">Ver</button></td></tr>}
-              @empty {<tr><td colspan="4" class="no-results">{{query()?'Sin coincidencias para este código.':'No hay bultos con este estado.'}}</td></tr>}
-            </tbody></table>
-          <div class="table-foot"><span>{{visible().length}} de {{s.expected}} bultos</span><span class="sync"><i [class.off]="api.connection()==='offline'"></i>{{api.connection()==='offline'?'Reconectando…':api.connection()==='live'?'Conexión en directo':'Sincronización activa'}}</span></div>
+          <table>
+            <thead>
+              <tr>
+                <th>Bulto</th>
+                <th>Estado</th>
+                <th>Hora</th>
+                <th><span class="sr">Detalle</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of visible(); track p.code) {
+                <tr>
+                  <td class="parcel-code">
+                    <span class="box-icon" aria-hidden="true"></span>
+                    {{ p.code }}
+                  </td>
+                  <td>
+                    <span class="status" [attr.data-condition]="p.condition">
+                      <i></i>
+                      {{ labels[p.condition] }}
+                    </span>
+                  </td>
+                  <td class="time">{{ time(p.at) }}</td>
+                  <td class="end">
+                    <button
+                      type="button"
+                      class="text-btn"
+                      [attr.aria-label]="'Detalle de ' + p.code"
+                      (click)="show('detail', p.code)"
+                    >
+                      Ver
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4" class="no-results">
+                    {{ query() ? 'Sin coincidencias para este código.' : 'No hay bultos con este estado.' }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <div class="table-foot">
+            <span>{{ visible().length }} de {{ s.expected }} bultos</span>
+            <span class="sync">
+              <i [class.off]="api.connection() === 'offline'"></i>
+              {{
+                api.connection() === 'offline'
+                  ? 'Reconectando…'
+                  : api.connection() === 'live'
+                    ? 'Conexión en
+          directo'
+                    : 'Sincronización activa'
+              }}
+            </span>
+          </div>
         </section>
         <aside class="operations">
-          <div class="operation-card"><p class="eyebrow minor"><span class="rule"></span> Puesto de recepción</p><h2>Terminal de lectura</h2><p>Escanea la etiqueta de un bulto o registra su código desde este dispositivo.</p><button class="btn lime" type="button" (click)="changeView('operario')"><span class="scan-icon" aria-hidden="true"></span>Abrir terminal</button></div>
-          <div class="op-links"><button type="button" data-testid="history-open" (click)="show('history')"><span>Historial de recepción</span><b aria-hidden="true">›</b></button>
-            @if(!s.closed){<button type="button" data-testid="close-reception" (click)="show('close')"><span>Cerrar recepción</span><b aria-hidden="true">›</b></button>}
-            @else{<p class="closed-note"><strong>Recepción cerrada</strong>@if(s.closeNote){<br>{{s.closeNote}}}</p>}
+          <div class="operation-card">
+            <p class="eyebrow minor">
+              <span class="rule"></span>
+              Puesto de recepción
+            </p>
+            <h2>Terminal de lectura</h2>
+            <p>Escanea la etiqueta de un bulto o registra su código desde este dispositivo.</p>
+            <button class="btn lime" type="button" (click)="changeView('operario')">
+              <span class="scan-icon" aria-hidden="true"></span>
+              Abrir terminal
+            </button>
+          </div>
+          <div class="op-links">
+            <button type="button" data-testid="history-open" (click)="show('history')">
+              <span>Historial de recepción</span>
+              <b aria-hidden="true">›</b>
+            </button>
+            @if (!s.closed) {
+              <button type="button" data-testid="close-reception" (click)="show('close')">
+                <span>Cerrar recepción</span>
+                <b aria-hidden="true">›</b>
+              </button>
+            } @else {
+              <p class="closed-note">
+                <strong>Recepción cerrada</strong>
+                @if (s.closeNote) {
+                  <br />
+                  {{ s.closeNote }}
+                }
+              </p>
+            }
           </div>
         </aside>
       </div>
     </main>
   } @else {
     <main class="wrap workspace">
-      <div class="page-heading"><div><p class="eyebrow"><span class="rule"></span> Puesto de recepción</p><h1>Terminal de lectura</h1></div><span class="document-id">{{s.reference}}</span></div>
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">
+            <span class="rule"></span>
+            Puesto de recepción
+          </p>
+          <h1>Terminal de lectura</h1>
+        </div>
+        <span class="document-id">{{ s.reference }}</span>
+      </div>
       <div class="terminal-grid">
         <section class="scan-panel">
-          <div class="camera-zone"><div class="camera-head"><span class="scan-badge" aria-hidden="true"><i></i></span><span class="ref">Lector QR</span></div><h2>Escanear un bulto</h2><p>Enfoca una etiqueta del manifiesto. Podrás revisar el código y el estado antes de guardarlo.</p>
-            <dock-camera (scanned)="useCode($event)"></dock-camera></div>
+          <div class="camera-zone">
+            <div class="camera-head">
+              <span class="scan-badge" aria-hidden="true"><i></i></span>
+              <span class="ref">Lector QR</span>
+            </div>
+            <h2>Escanear un bulto</h2>
+            <p>
+              Enfoca una etiqueta del manifiesto. Podrás revisar el código y el estado antes de guardarlo.
+            </p>
+            <dock-camera (scanned)="useCode($event)"></dock-camera>
+          </div>
           <form class="scan-form" (ngSubmit)="scan()">
             <label for="parcel-input">Código del bulto</label>
-            <div class="code-field"><input id="parcel-input" data-testid="manual-code" name="parcel" maxlength="24" autocomplete="off" autocapitalize="characters" placeholder="MD-011" [ngModel]="code()" (ngModelChange)="useCode($event)">
-              @if(firstPending(); as next){<button type="button" class="text-btn" (click)="useCode(next.code)">Usar {{next.code}}</button>}</div>
-            <fieldset><legend>Estado de la mercancía</legend><div class="choices">
-              <label [class.chosen]="condition()==='ok'"><input type="radio" name="condition" value="ok" [ngModel]="condition()" (ngModelChange)="condition.set($event);feedback.set(null)">Conforme</label>
-              <label [class.chosen]="condition()==='damaged'"><input data-testid="condition-damaged" type="radio" name="condition" value="damaged" [ngModel]="condition()" (ngModelChange)="condition.set($event);feedback.set(null)">Dañada</label>
-            </div></fieldset>
-            @if(condition()==='damaged'){<label for="damage">Descripción del daño</label><textarea id="damage" data-testid="damage-note" name="damage" maxlength="160" placeholder="Ej. Embalaje rasgado en una esquina" [ngModel]="note()" (ngModelChange)="note.set($event)"></textarea>}
-            <button class="btn ink" data-testid="submit-scan" type="submit" [disabled]="busy()">{{busy()?'Registrando…':'Registrar bulto'}}</button>
-            @if(feedback();as msg){<p data-testid="scan-feedback" class="feedback" [class.caution]="msg.tone==='caution'" role="status">{{msg.text}}</p>}
-            @if(!modal() && actionError()){<p data-testid="scan-feedback" class="feedback error" role="alert">{{actionError()}}</p>}
+            <div class="code-field">
+              <input
+                id="parcel-input"
+                data-testid="manual-code"
+                name="parcel"
+                maxlength="24"
+                autocomplete="off"
+                autocapitalize="characters"
+                placeholder="MD-011"
+                [ngModel]="code()"
+                (ngModelChange)="useCode($event)"
+              />
+              @if (firstPending(); as next) {
+                <button type="button" class="text-btn" (click)="useCode(next.code)">
+                  Usar {{ next.code }}
+                </button>
+              }
+            </div>
+            <fieldset>
+              <legend>Estado de la mercancía</legend>
+              <div class="choices">
+                <label [class.chosen]="condition() === 'ok'">
+                  <input
+                    type="radio"
+                    name="condition"
+                    value="ok"
+                    [ngModel]="condition()"
+                    (ngModelChange)="condition.set($event); feedback.set(null)"
+                  />
+                  Conforme
+                </label>
+                <label [class.chosen]="condition() === 'damaged'">
+                  <input
+                    data-testid="condition-damaged"
+                    type="radio"
+                    name="condition"
+                    value="damaged"
+                    [ngModel]="condition()"
+                    (ngModelChange)="condition.set($event); feedback.set(null)"
+                  />
+                  Dañada
+                </label>
+              </div>
+            </fieldset>
+            @if (condition() === 'damaged') {
+              <label for="damage">Descripción del daño</label>
+              <textarea
+                id="damage"
+                data-testid="damage-note"
+                name="damage"
+                maxlength="160"
+                placeholder="Ej. Embalaje rasgado en una esquina"
+                [ngModel]="note()"
+                (ngModelChange)="note.set($event)"
+              ></textarea>
+            }
+            <button class="btn ink" data-testid="submit-scan" type="submit" [disabled]="busy()">
+              {{ busy() ? 'Registrando…' : 'Registrar bulto' }}
+            </button>
+            @if (feedback(); as msg) {
+              <p
+                data-testid="scan-feedback"
+                class="feedback"
+                [class.caution]="msg.tone === 'caution'"
+                role="status"
+              >
+                {{ msg.text }}
+              </p>
+            }
+            @if (!modal() && actionError()) {
+              <p data-testid="scan-feedback" class="feedback error" role="alert">{{ actionError() }}</p>
+            }
           </form>
         </section>
-        <aside class="terminal-summary"><div class="panel-top"><div><p class="eyebrow minor"><span class="rule"></span> {{s.reference}}</p><h2>{{s.closed?'Recepción cerrada':'Recepción en curso'}}</h2></div></div>
-          <p class="small-measure"><strong data-testid="received-count">{{s.received}}</strong><span> / {{s.expected}} bultos</span></p>
-          <div class="segments light">@for(p of s.parcels;track p.code){<i [class.ok]="p.condition==='ok'" [class.damaged]="p.condition==='damaged'"></i>}</div>
-          <p class="summary-pending">{{s.expected-s.received}} pendientes · {{s.damaged}} dañados</p>
-          <button type="button" class="btn outline" (click)="changeView('supervision')">Ver panel de supervisión</button>
+        <aside class="terminal-summary">
+          <div class="panel-top">
+            <div>
+              <p class="eyebrow minor">
+                <span class="rule"></span>
+                {{ s.reference }}
+              </p>
+              <h2>{{ s.closed ? 'Recepción cerrada' : 'Recepción en curso' }}</h2>
+            </div>
+          </div>
+          <p class="small-measure">
+            <strong data-testid="received-count">{{ s.received }}</strong>
+            <span>/ {{ s.expected }} bultos</span>
+          </p>
+          <div class="segments light">
+            @for (p of s.parcels; track p.code) {
+              <i [class.ok]="p.condition === 'ok'" [class.damaged]="p.condition === 'damaged'"></i>
+            }
+          </div>
+          <p class="summary-pending">{{ s.expected - s.received }} pendientes · {{ s.damaged }} dañados</p>
+          <button type="button" class="btn outline" (click)="changeView('supervision')">
+            Ver panel de supervisión
+          </button>
         </aside>
       </div>
     </main>
   }
 }
 
-<footer class="wrap foot"><span>Prueba técnica de <a href="https://gastry.es/">Juan Mauricio Piano Monzó</a></span>@if(session() && !loading()){<button class="text-btn" data-testid="reset-session" type="button" (click)="show('reset')">Nueva sesión de prueba</button>}</footer>
-
-<dialog #dialog class="dialog" (close)="closedDialog()" (cancel)="cancelDialog($event)" aria-labelledby="modal-heading">
-  <div class="dialog-head"><span class="eyebrow">Muelle Doce <b>/</b> {{session()?.reference}}</span><button type="button" [disabled]="busy()" class="x" aria-label="Cerrar diálogo" (click)="dismiss()">×</button></div>
-  @switch(modal()){
-    @case('pair'){<h2 id="modal-heading">Conectar un móvil</h2><p>Abre la cámara del móvil y apunta a este QR. El terminal se unirá a esta recepción.</p>
-      <div class="qr-sheet"><dock-qr [value]="pairingUrl()" description="QR de acceso al terminal de esta recepción" testId="pair-qr"></dock-qr></div>
-      <label class="field-label" for="session-link">Enlace al terminal</label><input #sessionLink id="session-link" class="link-field" [value]="pairingUrl()" readonly (focus)="sessionLink.select()">
-      <div class="dialog-actions"><button type="button" class="btn ink" (click)="copyLink()">{{copied()?'Enlace copiado':'Copiar enlace'}}</button><a class="btn outline" [href]="pairingUrl()" target="_blank" rel="noopener">Abrir en otra pestaña</a></div>}
-    @case('label'){<h2 id="modal-heading">Etiqueta de bulto</h2><p>Con el terminal del móvil abierto, escanea esta etiqueta para registrar el bulto.</p>
-      <label class="field-label" for="select-label">Bulto del manifiesto</label><select id="select-label" [ngModel]="selection()" (ngModelChange)="selection.set($event)">@for(p of session()?.parcels;track p.code){<option [value]="p.code">{{p.code}} · {{labels[p.condition]}}</option>}</select>
-      <div class="qr-sheet paper-label"><div class="label-top"><span>Bulto / {{session()?.reference}}</span><i class="barcode"></i></div><strong>{{selection()}}</strong><dock-qr [value]="selection()" [description]="'Etiqueta QR de '+selection()" testId="label-qr"></dock-qr></div>}
-    @case('detail'){@if(selected();as p){<h2 id="modal-heading">{{p.code}}</h2><dl class="facts"><div><dt>Recepción</dt><dd>{{session()?.reference}}</dd></div><div><dt>Estado</dt><dd>{{labels[p.condition]}}</dd></div><div><dt>Registrado</dt><dd>{{time(p.at)}}</dd></div>@if(p.note){<div><dt>Incidencia</dt><dd>{{p.note}}</dd></div>}</dl><button type="button" class="btn ink" (click)="show('label',p.code)">Ver etiqueta QR</button>}}
-    @case('history'){<h2 id="modal-heading">Historial de recepción</h2><ol class="timeline">@for(ev of session()?.events;track $index){<li><time>{{time(ev.at)}}</time><div><strong>{{eventTitle(ev)}}</strong>@if(ev.note){<p>{{ev.note}}</p>}</div></li>}</ol>}
-    @case('close'){<h2 id="modal-heading">Cerrar recepción</h2>@if(session();as s){<p>Se han registrado {{s.received}} de {{s.expected}} bultos. El cierre deja constancia del resultado e impide nuevas altas.</p>
-      <form (ngSubmit)="confirmClose()"><label for="closure">Motivo {{s.expected > s.received ?'del cierre con faltantes':'(opcional)'}}</label><textarea id="closure" data-testid="close-note" name="closure" maxlength="160" [ngModel]="closeNote()" (ngModelChange)="closeNote.set($event)"></textarea>
-        <div class="dialog-actions"><button type="submit" data-testid="confirm-close" class="btn ink" [disabled]="busy()">{{busy()?'Cerrando…':'Confirmar cierre'}}</button><button type="button" class="btn outline" (click)="dismiss()" [disabled]="busy()">Cancelar</button></div></form>}}
-    @case('reset'){<h2 id="modal-heading">Nueva sesión de prueba</h2><p>Abre una recepción independiente con diez bultos registrados. La sesión anterior sigue disponible desde su enlace.</p>
-      <div class="dialog-actions"><button type="button" class="btn ink" (click)="restart()">Crear sesión</button><button type="button" class="btn outline" (click)="dismiss()">Cancelar</button></div>}
+<footer class="wrap foot">
+  <span>
+    Prueba técnica de
+    <a href="https://gastry.es/">Juan Mauricio Piano Monzó</a>
+  </span>
+  @if (session() && !loading()) {
+    <button class="text-btn" data-testid="reset-session" type="button" (click)="show('reset')">
+      Nueva sesión de prueba
+    </button>
   }
-  @if(modal() && actionError()){<p class="feedback error" role="alert">{{actionError()}}</p>}
+</footer>
+
+<dialog
+  #dialog
+  class="dialog"
+  (close)="closedDialog()"
+  (cancel)="cancelDialog($event)"
+  aria-labelledby="modal-heading"
+>
+  <div class="dialog-head">
+    <span class="eyebrow">
+      Muelle Doce
+      <b>/</b>
+      {{ session()?.reference }}
+    </span>
+    <button type="button" [disabled]="busy()" class="x" aria-label="Cerrar diálogo" (click)="dismiss()">
+      ×
+    </button>
+  </div>
+  @switch (modal()) {
+    @case ('pair') {
+      <h2 id="modal-heading">Conectar un móvil</h2>
+      <p>Abre la cámara del móvil y apunta a este QR. El terminal se unirá a esta recepción.</p>
+      <div class="qr-sheet">
+        <dock-qr
+          [value]="pairingUrl()"
+          description="QR de acceso al terminal de esta recepción"
+          testId="pair-qr"
+        ></dock-qr>
+      </div>
+      <label class="field-label" for="session-link">Enlace al terminal</label>
+      <input
+        #sessionLink
+        id="session-link"
+        class="link-field"
+        [value]="pairingUrl()"
+        readonly
+        (focus)="sessionLink.select()"
+      />
+      <div class="dialog-actions">
+        <button type="button" class="btn ink" (click)="copyLink()">
+          {{ copied() ? 'Enlace copiado' : 'Copiar enlace' }}
+        </button>
+        <a class="btn outline" [href]="pairingUrl()" target="_blank" rel="noopener">Abrir en otra pestaña</a>
+      </div>
+    }
+    @case ('label') {
+      <h2 id="modal-heading">Etiqueta de bulto</h2>
+      <p>Con el terminal del móvil abierto, escanea esta etiqueta para registrar el bulto.</p>
+      <label class="field-label" for="select-label">Bulto del manifiesto</label>
+      <select id="select-label" [ngModel]="selection()" (ngModelChange)="selection.set($event)">
+        @for (p of session()?.parcels; track p.code) {
+          <option [value]="p.code">{{ p.code }} · {{ labels[p.condition] }}</option>
+        }
+      </select>
+      <div class="qr-sheet paper-label">
+        <div class="label-top">
+          <span>Bulto / {{ session()?.reference }}</span>
+          <i class="barcode"></i>
+        </div>
+        <strong>{{ selection() }}</strong>
+        <dock-qr
+          [value]="selection()"
+          [description]="'Etiqueta QR de ' + selection()"
+          testId="label-qr"
+        ></dock-qr>
+      </div>
+    }
+    @case ('detail') {
+      @if (selected(); as p) {
+        <h2 id="modal-heading">{{ p.code }}</h2>
+        <dl class="facts">
+          <div>
+            <dt>Recepción</dt>
+            <dd>{{ session()?.reference }}</dd>
+          </div>
+          <div>
+            <dt>Estado</dt>
+            <dd>{{ labels[p.condition] }}</dd>
+          </div>
+          <div>
+            <dt>Registrado</dt>
+            <dd>{{ time(p.at) }}</dd>
+          </div>
+          @if (p.note) {
+            <div>
+              <dt>Incidencia</dt>
+              <dd>{{ p.note }}</dd>
+            </div>
+          }
+        </dl>
+        <button type="button" class="btn ink" (click)="show('label', p.code)">Ver etiqueta QR</button>
+      }
+    }
+    @case ('history') {
+      <h2 id="modal-heading">Historial de recepción</h2>
+      <ol class="timeline">
+        @for (ev of session()?.events; track $index) {
+          <li>
+            <time>{{ time(ev.at) }}</time>
+            <div>
+              <strong>{{ eventTitle(ev) }}</strong>
+              @if (ev.note) {
+                <p>{{ ev.note }}</p>
+              }
+            </div>
+          </li>
+        }
+      </ol>
+    }
+    @case ('close') {
+      <h2 id="modal-heading">Cerrar recepción</h2>
+      @if (session(); as s) {
+        <p>
+          Se han registrado {{ s.received }} de {{ s.expected }} bultos. El cierre deja constancia del
+          resultado e impide nuevas altas.
+        </p>
+        <form (ngSubmit)="confirmClose()">
+          <label for="closure">
+            Motivo {{ s.expected > s.received ? 'del cierre con faltantes' : '(opcional)' }}
+          </label>
+          <textarea
+            id="closure"
+            data-testid="close-note"
+            name="closure"
+            maxlength="160"
+            [ngModel]="closeNote()"
+            (ngModelChange)="closeNote.set($event)"
+          ></textarea>
+          <div class="dialog-actions">
+            <button type="submit" data-testid="confirm-close" class="btn ink" [disabled]="busy()">
+              {{ busy() ? 'Cerrando…' : 'Confirmar cierre' }}
+            </button>
+            <button type="button" class="btn outline" (click)="dismiss()" [disabled]="busy()">
+              Cancelar
+            </button>
+          </div>
+        </form>
+      }
+    }
+    @case ('reset') {
+      <h2 id="modal-heading">Nueva sesión de prueba</h2>
+      <p>
+        Abre una recepción independiente con diez bultos registrados. La sesión anterior sigue disponible
+        desde su enlace.
+      </p>
+      <div class="dialog-actions">
+        <button type="button" class="btn ink" (click)="restart()">Crear sesión</button>
+        <button type="button" class="btn outline" (click)="dismiss()">Cancelar</button>
+      </div>
+    }
+  }
+  @if (modal() && actionError()) {
+    <p class="feedback error" role="alert">{{ actionError() }}</p>
+  }
 </dialog>
