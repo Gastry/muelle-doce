@@ -1,4 +1,4 @@
-"""Export the presentation after running its twenty-reader experiment in the browser."""
+"""Export a standalone PDF with results from both live concurrency experiments."""
 import argparse
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
@@ -18,6 +18,11 @@ with sync_playwright() as pw:
     expect(page.locator("#runstate")).to_contain_text("Verificado", timeout=25000)
     page.evaluate("""() => {
       document.title = 'Muelle Doce · Centro de operaciones y recepción de mercancías';
+      for (const a of document.querySelectorAll('a[href]')) {
+        const url = new URL(a.href);
+        if (url.origin === location.origin)
+          a.href = 'https://muelle-doce.gastry.es' + url.pathname + url.search + url.hash;
+      }
       const slides = Array.from(document.querySelectorAll('main section'));
       slides.forEach((s,i) => {
         const footer = document.createElement('div');

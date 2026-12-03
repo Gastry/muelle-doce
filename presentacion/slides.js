@@ -138,6 +138,7 @@ $('run').onclick = async () => {
 };
 
 const descriptions = {
+  revision:'Dos confirmaciones compiten por la agenda. El test verifica el rechazo de la revisión obsoleta y cuenta exactamente una decisión en el historial leído de SQL Server.',
   race:'Veinte peticiones HTTP simultáneas. Después de contar las respuestas, el test consulta de nuevo la API y cuenta los movimientos persistidos.',
   retry:'Un terminal repite la petición. El segundo resultado conserva los bultos, las marcas de tiempo y el historial de la primera lectura.',
   history:'El test empareja los códigos y las fechas de los bultos iniciales con los eventos de lectura. Esta aserción detectó la regresión histórica.'
@@ -151,8 +152,11 @@ function selectTest(key) {
   document.querySelectorAll('[data-test]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.test === key)));
 }
 document.querySelectorAll('[data-test]').forEach(b => b.onclick = () => selectTest(b.dataset.test));
-selectTest('race');
-$('counts').textContent = 'Esta ejecución de CI superó ' + evidence.total + ' casos xUnit (' + evidence.domain + ' de dominio y ' + evidence.http + ' de integración). Puedes inspeccionar tres de sus aserciones y abrir el código de esa revisión.';
+selectTest(evidence.tests.revision ? 'revision' : 'race');
+$('counts').textContent = 'Pasaron ' + evidence.domain + ' pruebas de dominio y ' + evidence.http + ' de integración con SQL Server.' +
+  (evidence.contract ? ' En la imagen Docker pasaron otras ' + evidence.contract + ' por HTTP y ' + evidence.browser + ' comprobaciones de navegador.' : '');
+if (evidence.acceptanceRun) $('acceptance-tests').href = evidence.acceptanceRun;
+if (!evidence.tests.revision) document.querySelector('[data-test="revision"]').hidden = true;
 $('historyLink').href = $('alltests').href = evidence.run;
 $('redResult').textContent = 'Falló · 10 lecturas esperadas, 0 encontradas';
 $('greenResult').textContent = 'Pasó · 10 lecturas con su etiqueta y hora';
