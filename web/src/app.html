@@ -115,9 +115,9 @@
           <div class="measure-foot">
             <span>{{ percentage() }} % recibido</span>
             <span>
-              {{ s.expected - s.received }} pendientes
+              {{ s.expected - s.received }} {{ s.expected - s.received === 1 ? 'pendiente' : 'pendientes' }}
               <b>·</b>
-              {{ s.damaged }} dañados
+              {{ s.damaged }} {{ s.damaged === 1 ? 'dañado' : 'dañados' }}
             </span>
           </div>
         </div>
@@ -380,7 +380,10 @@
               <i [class.ok]="p.condition === 'ok'" [class.damaged]="p.condition === 'damaged'"></i>
             }
           </div>
-          <p class="summary-pending">{{ s.expected - s.received }} pendientes · {{ s.damaged }} dañados</p>
+          <p class="summary-pending">
+            {{ s.expected - s.received }} {{ s.expected - s.received === 1 ? 'pendiente' : 'pendientes' }} ·
+            {{ s.damaged }} {{ s.damaged === 1 ? 'dañado' : 'dañados' }}
+          </p>
           <button type="button" class="btn outline" (click)="changeView('supervision')">
             Ver panel de supervisión
           </button>
