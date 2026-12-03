@@ -12,6 +12,7 @@ La persona que recibe la mercancía abre la cámara del móvil. El supervisor se
 | Q4 | Con la API .NET, suscribirse a una sesión y registrar un bulto desde otro puesto. | Tras recibir `changed` el supervisor puede leer el alta ya confirmada. La web vuelve a consultar periódicamente en los destinos que usan sondeo. | [Notificación tras el commit](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ReceptionHttpTests.cs#L299) · [Cliente Angular](../web/src/session.ts) |
 | Q5 | Leer MD-011 por cámara, registrarlo y repetir el envío. Probar también un daño sin nota. | Una señal breve al reconocer el QR, una más larga tras el alta y dos breves en el duplicado. El rechazo conserva el mensaje de error y omite la señal de alta. | [Recorrido del terminal](../qa/Browser/BrowserJourney.cs) |
 | Q6 | Abrir las etiquetas desde supervisión, desde el emparejamiento y desde el terminal. | En una recepción nueva se pueden mostrar MD-011 para un alta y MD-001 para un duplicado, y elegir el resto del manifiesto. En un único móvil, elegir un ejemplo devuelve el foco al código y mantiene el contador en diez hasta confirmar. | [Recorrido de emparejamiento y terminal](../qa/Browser/BrowserJourney.cs) |
+| Q7 | Recorrer Turno, Supervisión y Terminal con el teclado. | La cabecera identifica los tres puestos dentro del mismo marco y marca solo el actual. El foco es visible y el marco se conserva al reducir el movimiento. | [Navegación entre puestos](../qa/Browser/BrowserJourney.cs) |
 
 ## Plan y tareas
 
@@ -30,3 +31,5 @@ Angular comparte el servicio de sesión entre los dos puestos. La lectura de cá
 | QR-09 | Aceptación · [recorrido](../qa/Browser/BrowserJourney.cs) | Observar tonos y pulsos durante una lectura de cámara, un alta, un duplicado y un rechazo. | QR-08 | Q5 |
 | QR-10 | Interfaz · [puestos y etiquetas](../web/src/app.html) | Destacar los accesos a los QR de prueba y permitir cargar una etiqueta de la recepción en el formulario del terminal. | QR-02, QR-04 | Q6 |
 | QR-11 | Aceptación · [recorrido](../qa/Browser/BrowserJourney.cs) | Decodificar las etiquetas de ejemplo y verificar el recorrido en un dispositivo, el foco y el estado de la recepción. | QR-10 | Q6 |
+| QR-12 | Interfaz · [cabecera](../web/src/app.html) | Destacar los tres puestos y conservar un indicador de selección y otro de foco en pantallas pequeñas y grandes. | QR-04 | Q7 |
+| QR-13 | Aceptación · [recorrido](../qa/Browser/BrowserJourney.cs) | Activar cada puesto con el teclado y verificar la vista, el puesto actual y la sesión. | QR-12 | Q7 |

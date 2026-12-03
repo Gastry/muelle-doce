@@ -10,6 +10,8 @@ Para ver cómo se acota el trabajo de un agente, abre el [mapa de especificacion
 
 ## Pruébalo en noventa segundos
 
+El selector **Cambiar de puesto** de la cabecera reúne las tres vistas de tu sesión. Desde **Turno** planificas las descargas, en **Supervisión** ves llegar los bultos y desde **Terminal** escaneas sus etiquetas.
+
 1. En el [centro de operaciones](https://muelle-doce.gastry.es/?view=turno), simula que REC-042 tarda **30 minutos más**. Mantener el reparto retrasa dos citas y acumula **60 minutos** de espera. Equilibrar mueve REC-043 a B a las 09:00, deja el frío en C y reduce a **cero** la espera en este turno ficticio.
 2. Alterna la agenda vigente y la propuesta. Elige un plan, escribe por qué y confírmalo. Recarga para consultar el nuevo horario y descargar el registro de decisiones.
 3. [Enfrenta a dos supervisores](https://muelle-doce.gastry.es/presentacion/#supervisores). El botón envía dos decisiones válidas con la misma revisión. Comprueba los dos códigos HTTP y abre el turno resultante. También puedes compartir el turno con otra pestaña y probar el conflicto a mano.
