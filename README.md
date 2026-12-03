@@ -4,6 +4,8 @@ Prueba técnica de logística de Juan Mauricio Piano Monzó. A las 09:00 un cami
 
 **[Tomar el turno](https://muelle-doce.gastry.es/?view=turno) · [Ver el vídeo del turno](https://muelle-doce.gastry.es/media/turno.mp4) · [Presentación interactiva](https://muelle-doce.gastry.es/presentacion/) · [Descargar las diapositivas](https://muelle-doce.gastry.es/presentacion/muelle-doce.pdf)**
 
+Para revisar el proyecto, empieza por las [reglas de recepción y escaneo](SPEC.md) y el [contrato de planificación](TURNO.md). Los [acuerdos de agentes](AGENTS.md) explican quién mantiene cada pieza. La [guía de aceptación y evidencia](qa/README.md) permite repetir las comprobaciones y actualizar lo publicado.
+
 ![Agenda real del turno con citas distribuidas entre los muelles de ambiente y de frío](presentacion/turno-portada.webp)
 
 ## Pruébalo en noventa segundos
@@ -38,7 +40,7 @@ Desde un solo dispositivo puedes alternar **Supervisión** y **Terminal** e intr
 
 **Docker y CI** ejecutan ASP.NET Core, SQL Server y SignalR. El servicio se despliega como una unidad independiente. El ejemplo usa una réplica de la API. Para notificaciones inmediatas entre varias réplicas hay que proporcionar un servicio SignalR compartido o un backplane.
 
-**La demo pública sin infraestructura Azure** sirve la misma compilación Angular. Un [adaptador de demostración](deploy/demo/worker.mjs) implementa el contrato HTTP sobre un Durable Object de Cloudflare con SQLite por sesión. La UI consulta cambios periódicamente. Los datos son sintéticos y caducan tras 24 horas. El arnés de aceptación se puede dirigir a ambos entornos mediante `--base`. El endpoint `/api/capabilities` indica el motor y el transporte activos.
+**La demo pública en Cloudflare** sirve la misma aplicación Angular. Un [adaptador de demostración](deploy/demo/worker.mjs) implementa las operaciones de recepción y turno sobre un Durable Object con SQLite por sesión. La UI consulta cambios periódicamente. Los datos son sintéticos y caducan 24 horas después de abrir la sesión. En xUnit se elige el origen con `MUELLE_BASE_URL` y en Playwright con `--base`. El endpoint [de capacidades](https://muelle-doce.gastry.es/api/capabilities) indica el motor y el transporte activos.
 
 Para este turno finito, el [compilador de escenarios](deploy/ScenarioCompiler/Program.cs) recorre todas las agendas alcanzables llamando al planificador C#. Verifica las referencias y duraciones, la compatibilidad con el muelle, la ausencia de solapes y las métricas de cada transición. El adaptador público consulta el catálogo generado y registra solo las decisiones confirmadas. Docker calcula cada plan bajo demanda en C#.
 
@@ -61,7 +63,11 @@ Un hallazgo permite seguir el proceso de principio a fin. La primera implementac
 
 ## Pruebas que merece la pena leer
 
-La [suite del servidor](https://github.com/Gastry/muelle-doce/actions/runs/47131211121) superó 94 casos xUnit, 47 de dominio y 47 de integración con SQL Server. En la [aceptación independiente](https://github.com/Gastry/muelle-doce/actions/runs/47131211167) pasaron 38 casos HTTP y 17 comprobaciones de navegador con Chromium y WebKit. Esa ejecución también exportó el [documento OpenAPI de ASP.NET Core](presentacion/aspnet-openapi.json) desde el contenedor. Las pruebas que cubren la concurrencia consultan el estado guardado después de contar las respuestas.
+<!-- evidencia:inicio -->
+La [suite del servidor](https://github.com/Gastry/muelle-doce/actions/runs/47132312068) superó 94 casos xUnit, 47 de dominio y 47 de integración con SQL Server. En la [aceptación independiente](https://github.com/Gastry/muelle-doce/actions/runs/47132312277) pasaron 38 casos HTTP y 17 comprobaciones de navegador con Chromium y WebKit.
+<!-- evidencia:fin -->
+
+La ejecución de aceptación también exporta el [documento OpenAPI de ASP.NET Core](presentacion/aspnet-openapi.json) desde el contenedor. Los resultados corresponden a las ejecuciones enlazadas. Para consultar las comprobaciones de cada cambio, abre los flujos de [SQL Server](.github/workflows/sql.yml) y [aceptación](.github/workflows/verify.yml). Las pruebas de concurrencia vuelven a leer el estado guardado después de contar las respuestas.
 
 | Caso | Qué comprueba |
 |---|---|
@@ -82,11 +88,12 @@ Requiere Docker Compose y soporte para el contenedor Linux x86-64 de SQL Server.
 docker compose up --build -d
 ```
 
-Abre [la aplicación local](http://localhost:8080/), [la presentación](http://localhost:8080/presentacion/) o [el documento OpenAPI](http://localhost:8080/openapi/v1.json). El motor se publica solo en la red interna de Compose. La cámara requiere HTTPS o localhost.
+Abre el [centro de operaciones local](http://localhost:8080/?view=turno), la [recepción](http://localhost:8080/), la [presentación](http://localhost:8080/presentacion/) o el [documento OpenAPI](http://localhost:8080/openapi/v1.json). Compose crea la base `MuelleDoce` en SQL Server 2022 Developer y guarda sus datos en el volumen `datos`. Solo expone el servicio web en el puerto 8080 de la interfaz local. La demo pública ofrece HTTPS para probar la cámara desde un teléfono.
 
 ```sh
 python tools/check_guard.py
 python tools/audit_scopes.py
+python tools/check_docs.py
 dotnet test qa/Contract
 ```
 
@@ -94,6 +101,6 @@ Para las pruebas de dominio basta con `dotnet test server/Tests --filter Categor
 
 ## Despliegue
 
-**Azure.** El flujo solicita una identidad federada a través de GitHub OIDC. Se configura el entorno de GitHub `azure-demo` con las variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP` y `AZURE_CONTAINER_APP`. La aplicación de destino necesita ingress HTTPS al puerto 8080, acceso a la imagen en GHCR y una referencia secreta para `ConnectionStrings__Recepciones` con permisos de migración en una base de pruebas. El propietario puede configurar revisores obligatorios en ese entorno. El flujo valida las dos ejecuciones de CI para el SHA elegido antes de publicar.
+**Azure Container Apps.** El repositorio incluye un despliegue manual opcional. El flujo solicita una identidad federada a través de GitHub OIDC. Se configura el entorno de GitHub `azure-demo` con las variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP` y `AZURE_CONTAINER_APP`. La aplicación de destino necesita ingress HTTPS al puerto 8080, acceso a la imagen en GHCR y una referencia secreta para `ConnectionStrings__Recepciones` con permisos de migración en una base de pruebas. El propietario puede configurar revisores obligatorios en ese entorno. El flujo valida las dos ejecuciones de CI para el SHA elegido antes de publicar.
 
-**Demo pública.** Requiere el SDK .NET 10 para generar el catálogo del turno. Desde `web/`, ejecuta `npm ci` y `npm run build`. Desde la raíz, `python tools/package_demo.py` reúne la web, los vídeos y la presentación en `publish/`. Wrangler usa la configuración del proyecto para servir los archivos y el adaptador de sesiones.
+**Demo pública.** Usa Node.js 24 para compilar Angular como en el Dockerfile, el SDK .NET 10 para generar el catálogo del turno y Python 3 para empaquetar el material. Desde `web/`, ejecuta `npm ci` y `npm run build`. Desde la raíz, `python tools/package_demo.py` reúne la web, los vídeos y la presentación en `publish/`. Con Wrangler 4, `npx wrangler@4 dev --local` sirve el paquete para revisión y `npx wrangler@4 deploy` publica la versión aprobada con la [configuración del dominio](wrangler.jsonc).

@@ -2,6 +2,9 @@ const $ = id => document.getElementById(id);
 const slides = Array.from(document.querySelectorAll('.slide'));
 const dots = document.querySelector('.dots');
 const evidence = window.receiptEvidence;
+const quantity = new Intl.NumberFormat('es-ES', {useGrouping:'always'});
+if (Number.isInteger(evidence.schedules)) $('schedule-count').textContent = quantity.format(evidence.schedules);
+if (Number.isInteger(evidence.transitions)) $('transition-count').textContent = quantity.format(evidence.transitions);
 for (const slide of slides) {
   const link = document.createElement('a');
   link.href = '#' + slide.id;

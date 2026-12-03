@@ -32,6 +32,8 @@ jobs:
         run: dotnet test server/Tests -c Release --logger 'trx;LogFileName=recepcion.trx' --results-directory artifacts
       - name: Repetir el test sobre la versión histórica
         run: python tools/replay_history.py
+      - name: Contrastar la evidencia publicada con la suite SQL
+        run: python tools/check_docs.py --sql-report artifacts/recepcion.trx
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

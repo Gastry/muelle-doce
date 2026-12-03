@@ -34,6 +34,8 @@ jobs:
           dotnet build qa/Browser -c Release
           pwsh qa/Browser/bin/Release/net10.0/playwright.ps1 install --with-deps chromium webkit
           dotnet run --no-build -c Release --project qa/Browser -- --base http://localhost:8080 --webkit --presentacion --json artifacts/navegador.json
+      - name: Contrastar las especificaciones, OpenAPI y las cifras de aceptación
+        run: python tools/check_docs.py --acceptance artifacts
       - name: Guardar resultados
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

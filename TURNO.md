@@ -1,17 +1,50 @@
-# Centro de operaciones · contrato de aceptación
+# Muelle Doce · centro de operaciones
 
-Cada sesión v1 dispone de su propio turno de almacén. Supervisión puede prever un retraso en la descarga de REC-042, comparar dos decisiones y confirmar un plan. El recuento y las etiquetas de REC-042 siguen en la recepción existente. Las otras seis cargas son citas de planificación del turno.
+Cada [sesión de recepción](SPEC.md) tiene una agenda propia. REC-042 enlaza con la recepción y su escáner. Las otras seis referencias son citas del turno. El supervisor puede simular un retraso, comparar dos estrategias, justificar una decisión y compartir el turno con otra persona.
 
-## Datos y algoritmo común
+## Agenda y algoritmo
 
-El minuto 0 son las 08:00 del turno de muestra. Muelles A y B para carga ambiente, C para frío. Plan inicial (referencia, muelle, inicio, fin): REC-042 A 0 60, REC-043 A 60 105, REC-044 A 105 135, REC-045 B 0 60, REC-046 B 120 165, REC-047 C 0 60, REC-048 C 75 120. Referencias 042, 045 y 047 descargando; resto previstas. Sin solapes, duraciones positivas. Estado inicial de revisión 1. Campos de carga: {ref,dock,start,end,kind:"ambient"|"cold",status:"unloading"|"planned"}.
+El turno empieza en el minuto 0, a las 08:00, con la revisión 1 y el historial de decisiones vacío. Los tiempos se expresan en minutos desde esa hora.
 
-Un retraso positivo de 15, 30, 45 o 60 minutos extiende el final de REC-042. Se recolocan las cargas previstas del mismo muelle por inicio y referencia. Las demás citas se consideran fijas. Cada cita busca el primer hueco desde su inicio vigente, manteniendo su duración y la cadena de frío. En el plan "keep" se mantiene el muelle; en "balance" se elige el inicio más temprano en un muelle compatible, favoreciendo el muelle anterior y luego el código de muelle en un empate. Los intervalos son semiabiertos. El algoritmo es una heurística determinista. Máximo de extensión acumulada: el fin de REC-042 no puede superar el minuto 300 (409). Métrica de espera: suma de los minutos de desplazamiento de inicio respecto al plan vigente de las cargas previstas. Cambiar solo el muelle cuenta como reasignación pero añade cero espera.
+| Cita | Muelle | Inicio–fin | Carga | Estado |
+|---|---|---|---|---|
+| REC-042 | A | 0–60 | Ambiente | Descargando |
+| REC-043 | A | 60–105 | Ambiente | Prevista |
+| REC-044 | A | 105–135 | Ambiente | Prevista |
+| REC-045 | B | 0–60 | Ambiente | Descargando |
+| REC-046 | B | 120–165 | Ambiente | Prevista |
+| REC-047 | C | 0–60 | Frío | Descargando |
+| REC-048 | C | 75–120 | Frío | Prevista |
 
-## HTTP
+Una ampliación de **15, 30, 45 o 60 minutos** prolonga REC-042. El fin acumulado puede llegar al minuto 300 (13:00). Las citas previstas en su muelle se procesan por inicio y referencia. Cada una conserva su duración y busca el primer hueco desde su inicio vigente. Los intervalos son semiabiertos y dos citas pueden tocarse en su frontera. Las citas de los demás muelles permanecen fijas.
 
-Recurso /api/sessions/{id}/shift. GET devuelve 200 {revision,loads,history} y ETag fuerte numérico entre comillas, p. ej. "1". history, más reciente primero: [{revision,at,delay,strategy,reason,waitMinutes,moved}]. loads ordenadas por ref. POST /shift/preview con JSON {delay:30} responde 200 {revision,delay,plans:[{strategy:"keep",waitMinutes,moved,loads},{strategy:"balance",waitMinutes,moved,loads}]}, ETag del plan base. La simulación no escribe. POST /shift/decisions valida JSON {delay:30,strategy:"balance",reason:"..."} y exige If-Match con el único ETag fuerte emitido. Para escribir, razón de 3 a 160 caracteres tras trim. Un envío válido recalcula en el servidor (sin aceptar movimientos del cliente), guarda todo una vez en una transacción e incrementa revision. Responde 200 con nueva instantánea y ETag. Ausencia de precondición: 428; precondición inválida, comodín, débil o antigua: 412. Dos operaciones contra la misma revisión: exactamente un 200 y un 412. Errores de este módulo como application/problem+json con status,title,detail. Datos inválidos: 400. Sesión inexistente: 404. La implementación ASP.NET Core conserva SignalR para invalidar el grupo al confirmar (la UI también se reconcilia mediante GET).
+- `keep` conserva el muelle de cada cita.
+- `balance` elige el inicio más temprano en un muelle compatible. En empate se prefiere el muelle vigente y después el código de muelle. A y B admiten carga ambiente, C admite frío.
+- `waitMinutes` suma los desplazamientos de inicio respecto a la agenda vigente. `moved` cuenta cambios de muelle. Una reasignación que conserva la hora añade cero minutos de espera. El [planificador C#](server/Api/Shift/ShiftPlanner.cs) aplica esta heurística determinista.
 
-## Hitos observables
+## Operaciones HTTP
 
-Retraso de 30 minutos sobre el primer plan: mantener muelle produce 60 minutos de espera total y 0 cambios de muelle, equilibrar mueve REC-043 a B a las 09:00 y conserva 0 minutos de espera. Ningún plan toca las citas de frío. Un navegador que confirma un borrador obsoleto debe mostrar el conflicto, permitir volver a simular y preservar el resultado confirmado por la otra persona. El historial y el plan sobreviven a la recarga. Debe funcionar en tablet y con teclado. La aceptación contrasta tanto el motor SQL como el adaptador público. La demo y la presentación deben indicar el motor activo.
+| Método y recurso | Entrada | Respuesta correcta |
+|---|---|---|
+| `GET /api/sessions/{id}/shift` | Sesión existente | `200` con `revision`, `loads`, `history` y ETag fuerte, por ejemplo `"1"`. |
+| `POST /api/sessions/{id}/shift/preview` | `{"delay":30}` | `200` con `revision`, `delay`, los dos `plans` y el ETag de la revisión usada. La vista previa deja intactas la agenda y su historia. |
+| `POST /api/sessions/{id}/shift/decisions` | `If-Match: "1"` y, por ejemplo, `{"delay":30,"strategy":"balance","reason":"Hay un hueco en B"}` | `200` con la nueva instantánea y su ETag. La operación recalcula el plan a partir de la agenda guardada y registra la decisión en la misma transacción. |
+
+Cada carga tiene `ref`, `dock`, `start`, `end`, `kind` (`ambient` o `cold`) y `status` (`unloading` o `planned`). Las cargas se ordenan por referencia. Cada alternativa incluye `strategy`, `waitMinutes`, `moved` y `loads`. El historial se devuelve de más reciente a más antiguo. Cada decisión registra `revision`, `at`, `delay`, `strategy`, `reason`, `waitMinutes` y `moved`.
+
+Los errores del turno usan `application/problem+json` con `status`, `title` y `detail`. ASP.NET Core añade `traceId`. La operación se rechaza sin consumir una revisión en estos casos.
+
+| Estado | Motivo |
+|---|---|
+| `400` | Datos inválidos. El motivo de confirmación debe tener de 3 a 160 caracteres tras quitar espacios exteriores. |
+| `404` | Sesión inexistente. |
+| `409` | La ampliación situaría el fin de REC-042 después del minuto 300. |
+| `412` | `If-Match` contiene una revisión antigua o un valor distinto del único ETag fuerte emitido, incluidos un comodín o un ETag débil. |
+| `428` | Falta la cabecera `If-Match` en la confirmación. |
+
+## Criterios de aceptación
+
+1. Sobre la primera agenda, añadir 30 minutos con `keep` genera 60 minutos de espera y 0 reasignaciones. Con `balance`, REC-043 pasa a B a las 09:00 y la espera es 0. Las citas de frío conservan su posición.
+2. Dos supervisores pueden compartir el enlace o QR del turno y simular desde la misma revisión. Al confirmar dos decisiones válidas contra ese ETag, una petición da `200` y la otra `412`. El segundo puesto conserva el motivo y la propuesta, puede volver a simular y confirmar con la nueva revisión. El historial persiste al recargar.
+3. El turno permite alternar agenda vigente y simulada, inspeccionar una cita y confirmar con teclado desde escritorio o tablet. El CSV del historial se llama `muelle-doce-decisiones-r{revision}.csv`. Usa UTF-8 con BOM, punto y coma, filas en orden de revisión descendente y siete columnas: revisión, fecha UTC, decisión, retraso, espera, cambios de muelle y motivo. Conserva comillas y separadores dentro del campo y exporta los motivos con prefijo de fórmula como texto.
+4. Docker ejecuta el planificador en C# y guarda la agenda en SQL Server. La demo pública usa el catálogo que ese mismo motor genera para todas las agendas alcanzables, con decisiones guardadas en SQLite por sesión. La [aceptación independiente](qa/README.md) se puede ejecutar contra ambos destinos. El [compilador de escenarios](deploy/ScenarioCompiler/Program.cs) verifica duraciones, citas fijas, compatibilidad, solapes y métricas en cada transición.

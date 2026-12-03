@@ -1,23 +1,31 @@
-# Muelle Doce · contrato de aceptación
+# Muelle Doce · recepción de mercancías
 
-Prueba técnica ficticia de recepción de mercancías. El supervisor abre una sesión propia y registra bultos desde el navegador del operario. Todos los datos son de muestra.
+Una sesión ficticia agrupa la recepción REC-042 y su [turno de siete citas](TURNO.md). El supervisor comparte un enlace de sesión con los operarios. Cada visitante puede abrir otra recepción aislada. El [acuerdo de agentes](AGENTS.md) asigna los cambios de contrato y la [guía de aceptación](qa/README.md) explica cómo verificar ambos entornos.
 
-El [contrato del centro de operaciones](TURNO.md) amplía esa sesión con siete citas, simulación de retrasos y confirmación de decisiones por revisión.
+## Operaciones HTTP
 
-## Alcance entre agentes
+| Método y recurso | Entrada | Resultado |
+|---|---|---|
+| `GET /api/capabilities` | Sin cuerpo | `200` con `storage` y `signalR`. Angular muestra el motor activo y usa el transporte disponible. |
+| `POST /api/sessions` | Sin cuerpo | `201` con el identificador de sesión y la instantánea inicial. |
+| `GET /api/sessions/{id}` | Identificador de sesión | `200` con la instantánea persistida. |
+| `POST /api/sessions/{id}/scans` | Por ejemplo, `{"code":"MD-011","condition":"ok"}` | `200` con `outcome` (`registered` o `duplicate`) y la instantánea en `session`. |
+| `POST /api/sessions/{id}/close` | Por ejemplo, `{"note":"Falta un bulto del manifiesto"}` | `200` con la instantánea cerrada y la justificación guardada. |
+| `GET /health` | Sonda HTTP de ASP.NET Core | `200` con `{"status":"ready"}`. |
 
-El implementador de interfaz escribe solo en web/. El implementador de API y pruebas escribe solo en server/. El revisor de aceptación escribe solo en qa/ y contrasta la especificación sin modificar los dos productos. La coordinación mantiene contrato, empaquetado, presentación, despliegue y evidencias. Ningún agente publica por su cuenta. Las pruebas deben observar resultados y estado por las entradas públicas. Todo resultado anunciado debe poder vincularse a una ejecución. La publicación del repositorio contiene exclusivamente este proyecto.
+Los errores de negocio de recepción devuelven un objeto JSON con `message`. El turno tiene su propio [formato de errores y precondiciones](TURNO.md#operaciones-http). ASP.NET Core sirve el esquema en `/openapi/v1.json`. La [copia publicada](presentacion/aspnet-openapi.json) procede de la imagen Docker verificada.
 
-## Contrato HTTP v1
+## Instantánea y reglas de negocio
 
-La aceptación independiente se implementa en C#. xUnit comprueba el contrato por HTTP. Playwright para .NET comprueba el recorrido del navegador, incluido el escaneo con cámara virtual. Ambos arneses permiten seleccionar el origen de la demo y observan el sistema desde fuera.
+- La sesión contiene `id`, `reference`, `expected`, `received`, `damaged`, `closed`, `closeNote`, `parcels` y `events`. Se abre con 12 bultos, 10 recibidos, 0 dañados y el cierre pendiente. Los bultos aparecen por código, de MD-001 a MD-012. Cada uno tiene `code`, `condition`, `note` y `at`. Las fechas se expresan en UTC y los pendientes tienen `at: null`.
+- El historial empieza con una apertura y diez lecturas, una por bulto recibido. Cada lectura coincide en código y fecha con su bulto. Los eventos contienen `kind` (`opened`, `scan` o `close`), `code`, `note` y `at`, con los más recientes primero.
+- El escaneo admite `ok` y `damaged`. Una incidencia requiere una nota de 1 a 160 caracteres tras quitar espacios exteriores. Una etiqueta desconocida, un estado inválido o una nota demasiado larga dan `400`. Una sesión inexistente da `404`.
+- Repetir la misma etiqueta con el mismo estado y nota normalizada devuelve `duplicate` y conserva el movimiento y su fecha, incluso después del cierre. Una lectura de esa etiqueta con otros datos da `409`.
+- El cierre completo acepta una nota vacía. Si quedan pendientes, exige una justificación de hasta 160 caracteres y responde `409` cuando falta. Repetir un cierre válido conserva la primera decisión. Un alta nueva sobre una recepción cerrada devuelve `409`.
 
-Base /api. POST /api/sessions sin cuerpo devuelve 201 y una instantánea. GET /api/sessions/{id} devuelve la misma forma. POST /api/sessions/{id}/scans acepta {"code":"MD-011","condition":"ok"} o condition "damaged" con note obligatoria (1 a 160 caracteres tras trim). Devuelve 200 y {"outcome":"registered"|"duplicate","session":<instantánea>}. Un reintento idéntico es idempotente incluso después de cerrar. La misma etiqueta con otros datos da 409. Etiqueta desconocida o petición inválida da 400. Sesión inexistente da 404. POST /api/sessions/{id}/close con {"note":""} cierra si se han recibido todos los bultos o se aporta una justificación de 1 a 160 caracteres. Una entrega incompleta sin justificación da 409. Repetir el cierre es idempotente. Quedan bloqueadas las altas nuevas después del cierre (409). Errores con cuerpo {"message":"texto"}.
+## Criterios de aceptación
 
-Instantánea JSON camelCase: {id, reference:"REC-042", expected:12, received:10, damaged:0, closed:false, closeNote:"", parcels:[{code:"MD-001",condition:"ok"|"damaged"|"pending",note:"",at:<ISO UTC o null>}],events:[{kind:"scan"|"close"|"opened",code:"",note:"",at:<ISO UTC>}]}. Incluye 12 etiquetas MD-001..012; 001..010 inicialmente registradas. Orden estable por código. Eventos más recientes primero. Identificador de sesión aleatorio no adivinable. Datos de sesiones aislados. SQL Server garantiza unicidad y consistencia atómica. Dos clientes concurrentes no generan dobles eventos. SignalR /hubs/recepciones: Join(id), evento "changed" sin payload útil; cliente vuelve a consultar instantánea. Reconciliación por consulta periódica si falta conexión.
-
-## Experiencia que se comprobará
-
-Decisión de revisión: el historial inicial incluye un evento de apertura y un evento scan por cada uno de los diez bultos recibidos. La marca temporal de cada lectura coincide con la del bulto. Este criterio permite comprobar el origen de la cifra 10/12 en ambas implementaciones.
-
-Interfaz Angular adaptable con vista de supervisión, búsqueda/filtrado de bultos, detalle e historial, vista de operario, emparejamiento mediante enlace/QR, etiquetas QR reales, cámara y entrada manual, incidencias y cierre. El visitante puede completar la demo desde un solo dispositivo. Navegador móvil mediante HTTPS. Datos de prueba, sin cuentas ni datos personales. La presentación web explica cada tecnología, identifica adaptaciones de alojamiento y enlaza código y pruebas reales.
+1. Desde supervisión se puede buscar y filtrar el manifiesto, consultar un bulto y ver su historial. El terminal web admite la cámara o la entrada manual. El QR de emparejamiento abre la misma sesión en el otro dispositivo. El QR de la etiqueta representa el código del bulto.
+2. Dos terminales que escanean a la vez MD-011 con los mismos datos dejan un único movimiento y el contador en once. Las aperturas y lecturas simultáneas de **sesiones distintas** mantienen aislados sus bultos, notas e historiales.
+3. En ASP.NET Core, un cliente se incorpora al grupo de la sesión con `Join(id)` en `/hubs/recepciones`. Tras el commit recibe `changed` y vuelve a consultar. Angular también reconcilia el estado mediante consultas periódicas. La demo pública usa este último mecanismo y elimina la sesión a las 24 horas de su creación.
+4. La presentación permite abrir una sesión independiente, lanzar veinte lecturas y contrastar el alta, los diecinueve reintentos y el evento persistido. El [experimento público](https://muelle-doce.gastry.es/presentacion/#concurrencia) muestra una petición real y extractos de sus respuestas.
