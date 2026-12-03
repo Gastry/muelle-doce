@@ -283,7 +283,7 @@
             <p>
               Enfoca una etiqueta del manifiesto. Podrás revisar el código y el estado antes de guardarlo.
             </p>
-            <dock-camera (scanned)="useCode($event)"></dock-camera>
+            <dock-camera (scanned)="cameraRead($event)"></dock-camera>
           </div>
           <form class="scan-form" (ngSubmit)="scan()">
             <label for="parcel-input">Código del bulto</label>

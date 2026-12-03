@@ -13,6 +13,7 @@ import { CameraComponent, QrComponent } from './qr.component'
 import { LoadMapComponent } from './load-map.component'
 import { ApiError, Condition, DockEvent, Parcel, ReceptionService } from './session'
 import { ShiftComponent } from './shift/shift.component'
+import { ScanSignals } from './scan-signals'
 
 type Modal = 'pair' | 'label' | 'detail' | 'history' | 'close' | 'reset' | null
 type View = 'supervision' | 'operario' | 'turno'
@@ -24,6 +25,7 @@ type Filter = 'all' | Condition
   templateUrl: './app.html',
 })
 export class App implements OnInit {
+  private readonly scanSignals = inject(ScanSignals)
   readonly api = inject(ReceptionService)
   readonly session = this.api.session
   @ViewChild('dialog', { static: true }) dialog!: ElementRef<HTMLDialogElement>
@@ -194,6 +196,10 @@ export class App implements OnInit {
     this.actionError.set('')
     this.feedback.set(null)
   }
+  cameraRead(code: string) {
+    this.useCode(code)
+    this.feedback.set({ text: code + ' leído. Revisa el estado y confirma el registro.', tone: 'success' })
+  }
   async scan() {
     if (this.busy()) return
     const code = this.code().trim().toUpperCase(),
@@ -208,9 +214,11 @@ export class App implements OnInit {
       this.actionError.set('Describe el daño antes de registrar el bulto.')
       return
     }
+    this.scanSignals.prepare()
     this.busy.set(true)
     try {
       const result = await this.api.register(code, this.condition(), note)
+      this.scanSignals.play(result.outcome)
       const parcel = result.session.parcels.find((p) => p.code === code)
       this.code.set(code)
       this.feedback.set(

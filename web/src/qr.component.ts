@@ -1,4 +1,5 @@
-import { Component, ElementRef, OnDestroy, ViewChild, effect, input, output, signal } from '@angular/core'
+import { Component, ElementRef, OnDestroy, ViewChild, effect, inject, input, output, signal } from '@angular/core'
+import { ScanSignals } from './scan-signals'
 
 @Component({
   selector: 'dock-qr',
@@ -71,6 +72,7 @@ export class QrComponent {
   ],
 })
 export class CameraComponent implements OnDestroy {
+  private readonly scanSignals = inject(ScanSignals)
   @ViewChild('video', { static: true }) video!: ElementRef<HTMLVideoElement>
   scanned = output<string>()
   active = signal(false)
@@ -81,6 +83,7 @@ export class CameraComponent implements OnDestroy {
   private generation = 0
 
   async start() {
+    this.scanSignals.prepare()
     const epoch = ++this.generation
     this.message.set('')
     this.starting.set(true)
@@ -121,6 +124,7 @@ export class CameraComponent implements OnDestroy {
             const code = found.data.trim().toUpperCase()
             if (/^MD-\d{3}$/.test(code)) {
               this.stop()
+              this.scanSignals.play('read')
               this.scanned.emit(code)
               return
             }
