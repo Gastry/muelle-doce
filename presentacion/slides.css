@@ -25,3 +25,5 @@ footer{height:72px;border-top:1px solid var(--line);border-bottom:0}.dots{displa
 .result-link[hidden]{display:none}
 @media(max-width:550px){.dots{gap:3px;min-width:0}.dots a{width:auto;flex:1;min-width:0}footer #number{white-space:nowrap}}
 @media print{.result-link,.actions a{display:none}}
+.exchange{margin-top:16px;border-top:1px solid #71877566;padding-top:12px}.exchange summary{cursor:pointer;color:var(--lime);font-size:.92rem}.exchange pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:.81rem}
+@media print{.exchange{display:none}}

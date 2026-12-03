@@ -27,6 +27,7 @@ jobs:
         run: |
           mkdir -p artifacts
           curl --retry 25 --retry-all-errors --retry-delay 2 --max-time 3 -fsS http://localhost:8080/api/capabilities
+          curl -fsS http://localhost:8080/openapi/v1.json -o artifacts/openapi.json
           dotnet test qa/Contract -c Release --logger 'trx;LogFileName=contrato.trx' --results-directory artifacts
       - name: Dos navegadores y una cámara virtual
         run: |

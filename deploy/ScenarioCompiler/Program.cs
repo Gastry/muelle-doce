@@ -23,15 +23,17 @@ while (queue.TryDequeue(out var state))
         var alternatives = new List<Edge>();
         foreach (var strategy in strategies)
         {
+            var exceedsHorizon = state.Loads.Single(load => load.Ref == "REC-042").End + delay > 300;
             try
             {
                 var plan = ShiftPlanner.Plan(state.Loads, delay, strategy);
+                if (exceedsHorizon)
+                    throw new InvalidOperationException("The planner admitted a decision beyond the horizon.");
                 VerifyTransition(state.Loads, plan, delay);
                 alternatives.Add(new(strategy, Remember(plan.Loads), plan.WaitMinutes, plan.Moved));
                 transitions++;
             }
-            catch (RuleException exception) when (exception.Status == 409 &&
-                state.Loads.Single(l => l.Ref == "REC-042").End + delay > 300)
+            catch (RuleException exception) when (exception.Status == 409 && exceedsHorizon)
             {
                 // This delay is outside the contracted planning horizon.
             }
@@ -71,13 +73,16 @@ static void VerifyTransition(IReadOnlyList<DockLoad> before, DockPlan plan, int 
     if (!old.Keys.ToHashSet().SetEquals(plan.Loads.Select(l => l.Ref)) || old.Count != plan.Loads.Count)
         throw new InvalidOperationException("Loads were lost or duplicated.");
     int wait = 0, moved = 0;
+    var delayedDock = old["REC-042"].Dock;
     foreach (var load in plan.Loads)
     {
         var previous = old[load.Ref];
         var extension = load.Ref == "REC-042" ? delay : 0;
+        if (load.Ref != "REC-042" && (previous.Status != "planned" || previous.Dock != delayedDock) && load != previous)
+            throw new InvalidOperationException($"A fixed appointment changed for {load.Ref}.");
         if (load.Start < previous.Start || load.End - load.Start != previous.End - previous.Start + extension ||
             load.Kind != previous.Kind || load.Status != previous.Status ||
-            (load.Kind == "cold") != (load.Dock == "C") ||
+            load.Dock is not ("A" or "B" or "C") || (load.Kind == "cold") != (load.Dock == "C") ||
             (previous.Status == "unloading" && (load.Dock != previous.Dock || load.Start != previous.Start)))
             throw new InvalidOperationException($"Illegal transition for {load.Ref}.");
         wait += load.Start - previous.Start;

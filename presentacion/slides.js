@@ -41,6 +41,7 @@ $('race-shift').onclick = async () => {
   const names = {keep: 'Mantener los muelles', balance: 'Equilibrar la carga'};
   button.disabled = true;
   $('race-log').hidden = true;
+  $('shift-wire').hidden = true;
   $('shift-result').textContent = 'Abriendo un turno y consultando su revisión…';
   for (const strategy of Object.keys(names)) {
     const output = $(strategy + '-status');
@@ -56,12 +57,21 @@ $('race-shift').onclick = async () => {
     const before = await start.json();
     if (!etag) throw new Error('Falta la revisión inicial');
     const results = await Promise.all(Object.keys(names).map(async strategy => {
+      const body = JSON.stringify({delay:30, strategy, reason:names[strategy] + ' tras revisar el turno'});
       const request = await fetch(path + '/decisions', {method:'POST',
         headers:{'Content-Type':'application/json','If-Match':etag},
-        body: JSON.stringify({delay:30, strategy, reason:names[strategy] + ' tras revisar el turno'})});
+        body});
       const output = $(strategy + '-status');
       output.textContent = 'HTTP ' + request.status;
       output.dataset.status = String(request.status);
+      if (request.status === 412) {
+        const problem = await request.json();
+        $('shift-wire').querySelector('pre').textContent = [
+          'POST ' + path + '/decisions', 'If-Match: ' + etag, body, '',
+          'HTTP ' + request.status, 'Content-Type: ' + request.headers.get('content-type'),
+          JSON.stringify(problem, null, 2)
+        ].join('\n');
+      }
       return {strategy, status:request.status};
     }));
     const after = await api(path);
@@ -73,6 +83,7 @@ $('race-shift').onclick = async () => {
       'El otro puesto recibe 412 y debe revisar la agenda actualizada.';
     $('race-log').href = '/?view=turno&session=' + encodeURIComponent(session.id);
     $('race-log').hidden = false;
+    $('shift-wire').hidden = false;
   } catch (error) {
     $('shift-result').textContent = 'Prueba sin verificar. ' + error.message + '. Puedes repetirla.';
   } finally { button.disabled = false; }
@@ -89,20 +100,24 @@ api('/api/capabilities').then(c => $('engine').textContent = 'Motor de esta sesi
 for (let i=0; i<20; i++) $('pulses').append(document.createElement('i'));
 $('run').onclick = async () => {
   $('run').disabled = true;
+  $('scan-wire').hidden = true;
   $('runstate').textContent = 'Enviando la misma etiqueta desde veinte peticiones…';
   for (const cell of $('pulses').children) delete cell.dataset.result;
   for (const id of ['news', 'dupes', 'events']) $(id).textContent = '—';
   try {
     const session = await api('/api/sessions', {});
     const base = '/api/sessions/' + encodeURIComponent(session.id);
+    const body = JSON.stringify({code:'MD-011', condition:'ok'});
     const responses = await Promise.all(Array.from($('pulses').children, async cell => {
-      const { outcome } = await api(base + '/scans', {code:'MD-011', condition:'ok'});
-      cell.dataset.result = outcome;
-      return outcome;
+      const response = await fetch(base + '/scans', {method:'POST', headers:{'Content-Type':'application/json'}, body});
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const report = await response.json();
+      cell.dataset.result = report.outcome;
+      return {status: response.status, outcome: report.outcome, received:report.session.received};
     }));
     const end = await api(base);
-    const registered = responses.filter(r => r === 'registered').length;
-    const duplicate = responses.filter(r => r === 'duplicate').length;
+    const registered = responses.filter(r => r.outcome === 'registered').length;
+    const duplicate = responses.filter(r => r.outcome === 'duplicate').length;
     const events = end.events.filter(e => e.kind === 'scan' && e.code === 'MD-011').length;
     $('news').textContent = registered;
     $('dupes').textContent = duplicate;
@@ -110,6 +125,14 @@ $('run').onclick = async () => {
     if (registered !== 1 || duplicate !== 19 || events !== 1 || end.received !== 11)
       throw new Error('El resultado difiere del contrato');
     $('runstate').textContent = 'Verificado. El muelle ha pasado de 10 a 11 bultos recibidos.';
+    const extracts = ['registered','duplicate'].map(outcome => {
+      const report = responses.find(r => r.outcome === outcome);
+      return 'HTTP ' + report.status + ' · outcome = "' + report.outcome + '" · session.received = ' + report.received;
+    });
+    $('scan-wire').querySelector('pre').textContent = [
+      'POST ' + base + '/scans', 'Content-Type: application/json', body, '', 'Extractos de dos respuestas', ...extracts
+    ].join('\n');
+    $('scan-wire').hidden = false;
   } catch (e) { $('runstate').textContent = 'Prueba sin verificar. ' + e.message + '. Puedes volver a ejecutarla.'; }
   finally { $('run').disabled = false; }
 };
