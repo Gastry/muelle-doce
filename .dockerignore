@@ -1,0 +1,11 @@
+.git
+.env
+.wrangler
+**/node_modules
+**/.angular
+**/bin
+**/obj
+**/dist
+**/TestResults
+artifacts
+publish

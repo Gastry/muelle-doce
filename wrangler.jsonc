@@ -1,0 +1,11 @@
+{
+  "name": "gastry-muelle-doce",
+  "main": "./deploy/demo/worker.mjs",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{"pattern":"muelle-doce.gastry.es","custom_domain":true}],
+  "assets": {"directory":"./publish","binding":"ASSETS","run_worker_first":true},
+  "durable_objects": {"bindings":[{"name":"RECEPCIONES","class_name":"Reception"}]},
+  "migrations": [{"tag":"v1","new_sqlite_classes":["Reception"]}]
+}

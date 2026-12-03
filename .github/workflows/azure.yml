@@ -1,0 +1,37 @@
+name: Publicar en Azure Container Apps
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+  packages: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: azure-demo
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exigir verificación satisfactoria de esta revisión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for workflow in verify.yml sql.yml; do
+            gh run list --workflow "$workflow" --commit "$GITHUB_SHA" --status success --json databaseId --jq '.[0].databaseId' | grep -Eq '^[0-9]+$'
+          done
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Publicar la imagen verificada en GHCR y actualizar la aplicación
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AZ_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          AZ_APP: ${{ vars.AZURE_CONTAINER_APP }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build --tag "$image" .
+          docker push "$image"
+          az containerapp update --resource-group "$AZ_GROUP" --name "$AZ_APP" --image "$image"

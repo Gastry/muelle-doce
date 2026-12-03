@@ -4,7 +4,7 @@ from pathlib import PurePosixPath
 import subprocess
 
 
-ROOTS = {"interfaz": "web", "api": "server", "aceptacion": "qa"}
+ROOTS = {"interfaz": "web", "api": "server", "aceptacion": "qa", "video": "media"}
 
 
 def violations(role, names):

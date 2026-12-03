@@ -1,0 +1,35 @@
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MUELLE_SQL_PASSWORD:?Configura MUELLE_SQL_PASSWORD en .env}
+      SQLCMDPASSWORD: ${MUELLE_SQL_PASSWORD}
+    volumes:
+      - datos:/var/opt/mssql
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-C", "-b", "-S", "localhost", "-U", "sa", "-Q", "SELECT 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+  crear-base:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    depends_on:
+      sql:
+        condition: service_healthy
+    environment:
+      SQLCMDPASSWORD: ${MUELLE_SQL_PASSWORD}
+    entrypoint: ["/opt/mssql-tools18/bin/sqlcmd","-S","sql","-U","sa","-C","-b","-Q","IF DB_ID('MuelleDoce') IS NULL CREATE DATABASE MuelleDoce"]
+  web:
+    build: .
+    depends_on:
+      crear-base:
+        condition: service_completed_successfully
+    environment:
+      ConnectionStrings__Recepciones: "Server=sql;Database=MuelleDoce;User ID=sa;Password=${MUELLE_SQL_PASSWORD};TrustServerCertificate=True"
+    ports:
+      - "127.0.0.1:8080:8080"
+volumes:
+  datos: {}
