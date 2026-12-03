@@ -77,6 +77,21 @@ export class ReceptionService implements OnDestroy {
     return result
   }
 
+  async tryDoubleScan(code: string) {
+    const initial = await this.request<Reception>('/api/sessions', 'POST')
+    const path = '/api/sessions/' + encodeURIComponent(initial.id)
+    const scan = () => this.request<ScanResult>(path + '/scans', 'POST', { code, condition: 'ok' })
+    const readings = await Promise.all([scan(), scan()])
+    const saved = await this.request<Reception>(path)
+    const events = saved.events.filter(event => event.kind === 'scan' && event.code === code).length
+    const outcomes = readings.map(reading => reading.outcome)
+    return {
+      outcomes, events, id: saved.id, before: initial.received, after: saved.received,
+      verified: outcomes.includes('registered') && outcomes.includes('duplicate') &&
+        events === 1 && saved.received === initial.received + 1,
+    }
+  }
+
   async close(note: string): Promise<void> {
     this.apply(await this.request<Reception>(this.sessionUrl() + '/close', 'POST', { note }))
   }

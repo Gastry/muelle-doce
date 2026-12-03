@@ -1,0 +1,95 @@
+<main class="wrap guide">
+  <section class="guide-hero" aria-labelledby="guide-title">
+    <div class="guide-intro">
+      <p class="eyebrow"><span class="rule"></span>Recepción de mercancías</p>
+      <h1 id="guide-title">¿Qué ocurre si escaneas dos veces el mismo bulto?</h1>
+      <p>Desarrollé esta demo con agentes de IA. Puedes reorganizar el turno y escanear bultos de ejemplo desde el móvil. La API en .NET guarda tus decisiones en SQL Server.</p>
+      <nav class="guide-jumps" aria-label="Contenido de la guía">
+        <a href="#puestos">Tres puestos</a>
+        <a href="#agentes">Cómo usé la IA</a>
+        <a href="#tecnologias">Tecnologías y código</a>
+      </nav>
+    </div>
+    <article class="lab" aria-labelledby="lab-title">
+      <header class="lab-head">
+        <div><p class="lab-label">Prueba en vivo</p><h2 id="lab-title">Doble escaneo</h2></div>
+        <img src="/presentacion/etiqueta.png" width="72" height="72" alt="Etiqueta QR del bulto MD-011" />
+      </header>
+      <p>Envía dos peticiones reales para <strong>MD-011</strong> a la vez. Verás ambas respuestas y el historial de una recepción nueva.</p>
+      <button type="button" class="btn lime" data-testid="guide-run" (click)="run()" [disabled]="pending()">
+        {{ pending() ? 'Consultando la API…' : result() ? 'Repetir con otra recepción' : 'Enviar dos lecturas' }}
+      </button>
+      <div class="readings" aria-label="Respuestas de la API">
+        @for (terminal of ['Terminal A', 'Terminal B']; track terminal; let i = $index) {
+          <div><span>{{ terminal }}</span><strong>
+            {{ result() ? (result()!.outcomes[i] === 'registered' ? 'Alta' : 'Duplicado') : pending() ? 'En curso…' : 'Sin enviar' }}
+          </strong></div>
+        }
+      </div>
+      <div role="status" class="lab-result" data-testid="guide-result">
+        @if (error()) { {{ error() }} }
+        @else if (result(); as r) {
+          <strong>{{ r.verified ? 'Una sola entrada en el historial.' : 'El resultado difiere de lo esperado.' }}</strong>
+          Bultos recibidos: {{ r.before }} → {{ r.after }}. Movimientos de MD-011: {{ r.events }}.
+        }
+      </div>
+      @if (result(); as r) {
+        <a class="lab-link" [href]="'/?view=supervision&session=' + r.id">Abrir esta recepción</a>
+        <details class="exchange">
+          <summary>Inspeccionar las peticiones HTTP</summary>
+          <code>POST /api/sessions/{{ r.id }}/scans</code>
+          <code>{{ '{"code":"MD-011","condition":"ok"}' }}</code>
+          <p>La API respondió <b>{{ r.outcomes[0] }}</b> al terminal A y <b>{{ r.outcomes[1] }}</b> al B.</p>
+          <a class="lab-link" [href]="'/api/sessions/' + r.id">Consultar el registro guardado en JSON</a>
+        </details>
+      }
+    </article>
+  </section>
+
+  <section class="guide-section" id="puestos" aria-labelledby="posts-title">
+    <h2 id="posts-title">Prueba los tres puestos</h2>
+    <p class="section-intro">Puedes recorrerlos en un solo navegador. Si conectas un móvil desde Supervisión, los dos dispositivos comparten la recepción.</p>
+    <div class="cards">
+      <article><h3>Turno de muelles</h3><p>Una descarga se alarga media hora. Pulsa <b>Ir al simulador</b> y <b>Simular retraso</b>. Compara los minutos de espera, elige un plan y guarda el motivo. El historial se puede descargar en CSV.</p>
+        <a href="/?view=turno">Simular el retraso</a></article>
+      <article><h3>Supervisión de la recepción</h3><p>Hay diez de doce bultos en una recepción nueva. Abre <b>Conectar móvil</b> y después <b>Mostrar QR de prueba</b>. Al registrar MD-011 desde el teléfono, el panel pasa a once. Si cierras con faltantes, tendrás que indicar el motivo.</p>
+        <a href="/?view=supervision">Abrir Supervisión</a></article>
+      <article><h3>Terminal de escaneo</h3><p>Escanea un QR o pulsa <b>Probar con una etiqueta de ejemplo</b>. Confirma el estado del bulto y escucha el aviso de alta o duplicado. También puedes registrar daños con una nota. El móvil vibra cuando lo admite.</p>
+        <a href="/?view=operario">Probar el terminal</a></article>
+    </div>
+    <div class="guide-more"><a href="/presentacion/#supervisores">Probar dos decisiones simultáneas</a><a href="/media/turno.mp4">Ver el turno en vídeo</a></div>
+  </section>
+
+  <section class="guide-section" id="agentes" aria-labelledby="agents-title">
+    <h2 id="agents-title">Cómo usé la IA durante el desarrollo</h2>
+    <p class="section-intro">Definí qué debía ocurrir en el almacén. Los agentes trabajaron sobre esas reglas y otro agente comprobó el resultado desde fuera de la aplicación.</p>
+    <div class="cards">
+      <article><h3>Una regla antes del código</h3><p>La especificación exige que dos lecturas idénticas creen un solo movimiento. La tarea de la API y la prueba de aceptación parten de ese mismo criterio.</p>
+        <a href="https://github.com/Gastry/muelle-doce/blob/main/specs/02-lecturas.md">Leer el criterio de aceptación</a></article>
+      <article><h3>Límites para cada agente</h3><p>Separé interfaz, API y aceptación por carpetas. El arnés de Git rechaza una entrega que toca archivos fuera de su rol. Los cambios de contrato pasan por coordinación.</p>
+        <a href="https://github.com/Gastry/muelle-doce/blob/main/AGENTS.md">Ver los guardarraíles del repositorio</a></article>
+      <article><h3>Un fallo que sí ocurrió</h3><p>El contador mostraba diez bultos recibidos y el historial contenía cero lecturas. El agente de aceptación encontró la discrepancia. El mismo test comprueba los diez eventos tras la corrección.</p>
+        <a href="/presentacion/#regresion">Ver el fallo y la corrección en CI</a></article>
+    </div>
+    <p class="study">En la <a href="https://github.com/Gastry/muelle-doce/actions/runs/47132312068">ejecución documentada de SQL Server</a> pasaron 47 pruebas de dominio y 47 de integración.
+      La <a href="https://github.com/Gastry/muelle-doce/actions/runs/47132312277">aceptación independiente</a> añadió 38 casos HTTP y 17 comprobaciones de navegador.</p>
+    <div class="guide-more"><a href="/presentacion/#pruebas">Examinar las pruebas y su código</a><a href="/presentacion/#concurrencia">Lanzar veinte lecturas en vivo</a></div>
+  </section>
+
+  <section class="guide-section" id="tecnologias" aria-labelledby="stack-title">
+    <h2 id="stack-title">Qué hace cada tecnología</h2>
+    <div class="stack-list">
+      <article><h3>Angular y TypeScript</h3><p>Una web adaptable para los tres puestos. El manifiesto, el plano de carga y el contador reflejan el estado de la sesión.</p><a href="https://github.com/Gastry/muelle-doce/tree/main/web/src">Ver la interfaz</a></article>
+      <article><h3>Cámara, QR, audio y vibración</h3><p><b>qrcode</b> genera las etiquetas y <b>jsQR</b> lee los fotogramas de la cámara. Web Audio y la API de vibración distinguen la lectura, el alta y el duplicado.</p><a href="https://github.com/Gastry/muelle-doce/blob/main/web/src/qr.component.ts">Ver el lector QR</a></article>
+      <article><h3>C# y ASP.NET Core en .NET 10</h3><p>Kestrel sirve la web y la API REST. C# valida las recepciones y calcula los huecos de los muelles. OpenAPI describe las operaciones y sus respuestas.</p><a href="/presentacion/aspnet-openapi.json">Ver el contrato OpenAPI</a></article>
+      <article><h3>SQL Server y Azure SQL Database</h3><p>La API usa Microsoft.Data.SqlClient y transacciones T-SQL. En Azure se guardan juntos el bulto y su evento. En el turno, ETag e If-Match impiden sobrescribir una decisión posterior.</p><a href="https://github.com/Gastry/muelle-doce/tree/main/server/Api/Sql">Ver el esquema y las transacciones</a></article>
+      <article><h3>SignalR y WebSocket</h3><p>Tras guardar un cambio, la API avisa a los puestos de esa recepción. Angular vuelve a consultar el estado. El sondeo periódico permite recuperarlo tras una desconexión.</p><a href="/api/capabilities">Consultar las capacidades del servicio</a></article>
+      <article><h3>xUnit y Playwright para .NET</h3><p>xUnit comprueba el dominio, las respuestas HTTP y la escritura en SQL Server. Playwright prueba dos navegadores y entrega un QR real a una cámara virtual de Chromium. WebKit cubre el uso en tablet.</p><a href="https://github.com/Gastry/muelle-doce/actions/workflows/verify.yml">Ver los resultados de aceptación</a></article>
+      <article><h3>Docker, GitHub Actions y GHCR</h3><p>Compose arranca la aplicación con SQL Server 2022. GitHub prueba la revisión y publica la imagen Docker en GitHub Container Registry. Azure despliega esa imagen por su huella.</p><a href="https://github.com/Gastry/muelle-doce/actions/workflows/azure.yml">Ver los despliegues</a></article>
+      <article><h3>Azure Container Apps y Microsoft Entra</h3><p>Container Apps ejecuta Angular y ASP.NET Core en un contenedor. La API abre la base con identidad administrada. GitHub se autentica en Azure mediante OIDC.</p><a href="https://github.com/Gastry/muelle-doce/tree/main/deploy/azure">Ver la configuración de Azure</a></article>
+      <article><h3>Cloudflare Workers y Wrangler</h3><p>El dominio del portfolio reenvía HTTPS y WebSocket a Azure. Para desarrollo local, Wrangler ofrece un adaptador alternativo con Durable Objects y SQLite.</p><a href="https://github.com/Gastry/muelle-doce/blob/main/deploy/demo/worker.mjs">Ver el encaminamiento</a></article>
+      <article><h3>Python y herramientas de evidencia</h3><p>Los scripts auxiliares comprueban el alcance de los cambios en Git, reproducen regresiones y generan el PDF y los vídeos. El planificador y el arnés de aceptación están escritos en C#.</p><a href="https://github.com/Gastry/muelle-doce/tree/main/tools">Ver los scripts auxiliares</a></article>
+    </div>
+    <div class="guide-more"><a href="/presentacion/">Recorrer la presentación interactiva</a><a href="/presentacion/muelle-doce.pdf">Descargar la presentación en PDF</a></div>
+  </section>
+</main>

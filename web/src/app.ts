@@ -14,6 +14,7 @@ import { LoadMapComponent } from './load-map.component'
 import { ApiError, Condition, DockEvent, Parcel, ReceptionService } from './session'
 import { ShiftComponent } from './shift/shift.component'
 import { ScanSignals } from './scan-signals'
+import { GuideComponent } from './guide/guide.component'
 
 type Modal = 'pair' | 'label' | 'detail' | 'history' | 'close' | 'reset' | null
 type View = 'supervision' | 'operario' | 'turno'
@@ -21,7 +22,7 @@ type Filter = 'all' | Condition
 
 @Component({
   selector: 'app-root',
-  imports: [FormsModule, QrComponent, CameraComponent, LoadMapComponent, ShiftComponent],
+  imports: [FormsModule, QrComponent, CameraComponent, LoadMapComponent, ShiftComponent, GuideComponent],
   templateUrl: './app.html',
 })
 export class App implements OnInit {
@@ -31,6 +32,7 @@ export class App implements OnInit {
   @ViewChild('dialog', { static: true }) dialog!: ElementRef<HTMLDialogElement>
   @ViewChild('parcelInput') parcelInput?: ElementRef<HTMLInputElement>
   readonly view = signal<View>(this.viewFromUrl())
+  readonly isGuide = this.isGuideUrl()
   readonly modal = signal<Modal>(null)
   readonly loading = signal(true)
   readonly invalidSession = signal(false)
@@ -87,9 +89,13 @@ export class App implements OnInit {
   private bootGeneration = 0
 
   ngOnInit() {
-    void this.boot()
+    if (!this.isGuide) void this.boot()
   }
 
+  private isGuideUrl() {
+    const query = new URLSearchParams(location.search)
+    return query.get('view') === 'guia' || (!query.has('view') && !query.has('session'))
+  }
   private viewFromUrl(): View {
     const requested = new URLSearchParams(location.search).get('view')
     return requested === 'turno' || requested === 'operario' ? requested : 'supervision'
@@ -126,6 +132,10 @@ export class App implements OnInit {
     }
   }
   changeView(view: View) {
+    if (this.isGuide) {
+      location.assign('/?view=' + view)
+      return
+    }
     if (this.busy()) return
     this.dismiss()
     this.view.set(view)
@@ -145,6 +155,7 @@ export class App implements OnInit {
   }
   @HostListener('window:popstate')
   navigateBack() {
+    if (this.isGuide) return
     this.dismiss()
     this.view.set(this.viewFromUrl())
     this.feedback.set(null)
