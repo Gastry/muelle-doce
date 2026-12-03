@@ -44,6 +44,8 @@ Los errores del turno usan `application/problem+json` con `status`, `title` y `d
 
 ## Criterios de aceptación
 
+Las fichas de [simulación](specs/05-simulacion.md) y [confirmación de decisiones](specs/06-decision.md) enlazan cada escenario con su prueba y el alcance de la entrega.
+
 1. Sobre la primera agenda, añadir 30 minutos con `keep` genera 60 minutos de espera y 0 reasignaciones. Con `balance`, REC-043 pasa a B a las 09:00 y la espera es 0. Las citas de frío conservan su posición.
 2. Dos supervisores pueden compartir el enlace o QR del turno y simular desde la misma revisión. Al confirmar dos decisiones válidas contra ese ETag, una petición da `200` y la otra `412`. El segundo puesto conserva el motivo y la propuesta, puede volver a simular y confirmar con la nueva revisión. El historial persiste al recargar.
 3. El turno permite alternar agenda vigente y simulada, inspeccionar una cita y confirmar con teclado desde escritorio o tablet. El CSV del historial se llama `muelle-doce-decisiones-r{revision}.csv`. Usa UTF-8 con BOM, punto y coma, filas en orden de revisión descendente y siete columnas: revisión, fecha UTC, decisión, retraso, espera, cambios de muelle y motivo. Conserva comillas y separadores dentro del campo y exporta los motivos con prefijo de fórmula como texto.

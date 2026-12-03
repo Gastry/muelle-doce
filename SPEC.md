@@ -25,6 +25,8 @@ Los errores de negocio de recepción devuelven un objeto JSON con `message`. El 
 
 ## Criterios de aceptación
 
+Las fichas de [apertura](specs/01-apertura.md), [lecturas concurrentes](specs/02-lecturas.md), [cierre](specs/03-cierre.md) y [terminal QR](specs/04-terminal.md) desglosan estos criterios en tareas con ejemplos y pruebas.
+
 1. Desde supervisión se puede buscar y filtrar el manifiesto, consultar un bulto y ver su historial. El terminal web admite la cámara o la entrada manual. El QR de emparejamiento abre la misma sesión en el otro dispositivo. El QR de la etiqueta representa el código del bulto.
 2. Dos terminales que escanean a la vez MD-011 con los mismos datos dejan un único movimiento y el contador en once. Las aperturas y lecturas simultáneas de **sesiones distintas** mantienen aislados sus bultos, notas e historiales.
 3. En ASP.NET Core, un cliente se incorpora al grupo de la sesión con `Join(id)` en `/hubs/recepciones`. Tras el commit recibe `changed` y vuelve a consultar. Angular también reconcilia el estado mediante consultas periódicas. La demo pública usa este último mecanismo y elimina la sesión a las 24 horas de su creación.

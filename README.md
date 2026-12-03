@@ -4,7 +4,7 @@ Prueba técnica de logística de Juan Mauricio Piano Monzó. A las 09:00 un cami
 
 **[Tomar el turno](https://muelle-doce.gastry.es/?view=turno) · [Ver el vídeo del turno](https://muelle-doce.gastry.es/media/turno.mp4) · [Presentación interactiva](https://muelle-doce.gastry.es/presentacion/) · [Descargar las diapositivas](https://muelle-doce.gastry.es/presentacion/muelle-doce.pdf)**
 
-Para revisar el proyecto, empieza por las [reglas de recepción y escaneo](SPEC.md) y el [contrato de planificación](TURNO.md). Los [acuerdos de agentes](AGENTS.md) explican quién mantiene cada pieza. La [guía de aceptación y evidencia](qa/README.md) permite repetir las comprobaciones y actualizar lo publicado.
+Para ver cómo se acota el trabajo de un agente, abre el [mapa de especificaciones y tareas](specs/README.md). El caso de las [veinte lecturas de una etiqueta](specs/02-lecturas.md) enlaza la regla de negocio, la tarea de concurrencia y la prueba en SQL Server. Los contratos completos están en [recepción y escaneo](SPEC.md) y [planificación](TURNO.md).
 
 ![Agenda real del turno con citas distribuidas entre los muelles de ambiente y de frío](presentacion/turno-portada.webp)
 
@@ -54,6 +54,8 @@ Para este turno finito, el [compilador de escenarios](deploy/ScenarioCompiler/Pr
 | El arnés levanta el host ASP.NET Core y abre conexiones a SQL Server. En otra ejecución la aceptación accede por HTTP a la imagen Docker con Angular y Kestrel. | [Fixture de integración](server/Tests/SqlApiFixture.cs) · [Guía de pruebas de integración de ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/test/integration-tests?view=aspnetcore-10.0) |
 
 ## Especificación, agentes y controles
+
+El [ejemplo de encargo para un agente](specs/README.md#cómo-entregar-una-tarea-a-un-agente) identifica el archivo, el límite de la entrega y la prueba que debe poder repetir quien la revise. El desglose de tareas es retrospectivo. Los contratos y los cambios originales se pueden seguir en Git.
 
 El [contrato](SPEC.md) precede a la implementación. Un agente trabajó en la interfaz, otro en la API y un tercero diseñó la aceptación desde las entradas públicas. El [acuerdo de trabajo](AGENTS.md) asigna carpetas y reserva las decisiones de contrato a coordinación. El guardarraíl de Git comprueba los archivos preparados para cada entrega y CI vuelve a comprobar los commits identificados con un rol. La publicación en Azure usa un entorno de GitHub restringido a la rama principal.
 

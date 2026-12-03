@@ -1,0 +1,26 @@
+# 04 · Emparejar el terminal de mano con supervisión
+
+La persona que recibe la mercancía abre la cámara del móvil. El supervisor se queda en el ordenador. Ambos tienen que trabajar sobre la misma recepción. El enlace entre puestos identifica la sesión y la etiqueta física identifica el bulto. [Contrato de los puestos](../SPEC.md#criterios-de-aceptación)
+
+## Criterios de aceptación
+
+| ID | Situación y acción | Resultado observable | Prueba |
+|---|---|---|---|
+| Q1 | En supervisión, buscar MD-001, abrir su detalle y filtrar los pendientes. | Aparece el detalle del bulto elegido y el filtro inicial de pendientes devuelve dos filas. | [Manifiesto en el navegador](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Browser/BrowserJourney.cs#L90) |
+| Q2 | Decodificar los dos QR que genera la UI. | El de emparejamiento apunta al mismo origen, a la vista de operario y a la sesión. El de etiqueta contiene MD-011. | [Decodificación de los QR renderizados](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Browser/BrowserJourney.cs#L108) |
+| Q3 | Entregar la etiqueta a la cámara virtual de Chromium y confirmar. Repetir el envío. | El terminal reconoce MD-011, supervisión pasa a once y la repetición aparece como duplicada. En WebKit a tamaño tablet, la entrada manual también deja once recibidos. | [Recorrido con cámara](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Browser/BrowserJourney.cs#L138) · [Entrada manual en tablet](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Browser/BrowserJourney.cs#L258) |
+| Q4 | Con la API .NET, suscribirse a una sesión y registrar un bulto desde otro puesto. | Tras recibir `changed` el supervisor puede leer el alta ya confirmada. La web vuelve a consultar periódicamente en los destinos que usan sondeo. | [Notificación tras el commit](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ReceptionHttpTests.cs#L299) · [Cliente Angular](../web/src/session.ts) |
+
+## Plan y tareas
+
+Angular comparte el servicio de sesión entre los dos puestos. La lectura de cámara rellena el código, y el operario confirma el estado y la nota antes del envío. La aceptación utiliza la imagen del QR que ve una persona.
+
+| Tarea | Rol y archivo principal | Entrega revisable | Depende de | Criterio |
+|---|---|---|---|---|
+| QR-01 | Interfaz · [supervisión](../web/src/app.html) | Mostrar el manifiesto filtrado y abrir el detalle de la fila elegida. | AP-04 | Q1 |
+| QR-02 | Interfaz · [componente QR](../web/src/qr.component.ts) | Generar los dos QR con el enlace de emparejamiento y el código del bulto que entrega la [vista](../web/src/app.ts). | AP-04 | Q2 |
+| QR-03 | Interfaz · [cámara](../web/src/qr.component.ts) | Decodificar un fotograma y llevar la referencia al campo de entrada. | QR-02 | Q3 |
+| QR-04 | Interfaz · [terminal](../web/src/app.ts) | Enviar el código confirmado, proceda del teclado o de la cámara, y mostrar el resultado del reintento. | LE-03 | Q3 |
+| QR-05 | API · [hub](../server/Api/Program.cs) | Avisar al grupo de la sesión después de confirmar una lectura nueva. | LE-03 | Q4 |
+| QR-06 | Interfaz · [sesión Angular](../web/src/session.ts) | Volver a consultar la recepción al recibir un aviso o al vencer el intervalo de sondeo. | AP-04, QR-05 | Q4 |
+| QR-07 | Aceptación · [recorrido](../qa/Browser/BrowserJourney.cs) | Emparejar dos contextos mediante el QR renderizado y medir el cambio del contador desde el segundo puesto. | QR-02, QR-03, QR-04, QR-06 | Q2, Q3 |
