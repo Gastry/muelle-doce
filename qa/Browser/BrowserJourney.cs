@@ -137,6 +137,21 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
 
     private async Task Scan(IPage page, ILocator count, IAPIRequestContext api, Guid key)
     {
+        await page.EvaluateAsync("""
+            () => {
+                window.scanCues = { tones: [], pulses: [] };
+                const start = OscillatorNode.prototype.start;
+                OscillatorNode.prototype.start = function (...args) {
+                    window.scanCues.tones.push(this.frequency.value);
+                    return start.apply(this, args);
+                };
+                const vibrate = navigator.vibrate?.bind(navigator);
+                Object.defineProperty(navigator, 'vibrate', {value: pattern => {
+                    window.scanCues.pulses.push([].concat(pattern));
+                    return vibrate?.(pattern) ?? false;
+                }});
+            }
+            """);
         var code = page.GetByTestId("manual-code");
         var submit = page.GetByTestId("submit-scan");
         var feedback = page.GetByTestId("scan-feedback");
@@ -147,15 +162,20 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
 
         await page.GetByTestId("camera-start").ClickAsync();
         await Expect(code).ToHaveValueAsync("MD-011", new() { Timeout = 20_000 });
+        await Expect(feedback).ToContainTextAsync("confirma el registro");
+        await Expect(count).ToHaveTextAsync("10");
+        await CheckScanCues(page, "[1050]", "[[30]]");
         Verified("El lector web reconoce MD-011 desde getUserMedia en Chromium");
         await submit.ClickAsync();
         await Expect(count).ToHaveTextAsync("11", new() { Timeout = 15_000 });
         await Expect(feedback).ToBeVisibleAsync();
+        await CheckScanCues(page, "[1050,780]", "[[30],[85]]");
         Verified("El escaneo de un segundo navegador se refleja en supervisión");
 
         var before = await Snapshot(api, key);
         await submit.ClickAsync();
         await Expect(feedback).ToContainTextAsync(new Regex("ya|duplicad|repetid", RegexOptions.IgnoreCase));
+        await CheckScanCues(page, "[1050,780,440,440]", "[[30],[85],[45,50,45]]");
         Require(JsonNode.DeepEquals(before, await Snapshot(api, key)), "El duplicado ha cambiado el historial.");
         Verified("Duplicado reconocido con inventario e historial intactos");
 
@@ -163,15 +183,31 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
         await page.GetByTestId("condition-damaged").ClickAsync();
         await submit.ClickAsync();
         await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync(new Regex("daño", RegexOptions.IgnoreCase));
+        await CheckScanCues(page, "[1050,780,440,440]", "[[30],[85],[45,50,45]]");
+        await code.FillAsync("MD-999");
+        await page.GetByTestId("damage-note").FillAsync("Etiqueta ajena");
+        var rejected = await page.RunAndWaitForResponseAsync(() => submit.ClickAsync(),
+            reply => reply.Request.Method == "POST" && reply.Url.EndsWith("/scans", StringComparison.Ordinal));
+        Require(rejected.Status == 400, "La etiqueta ajena debe rechazarse por HTTP.");
+        await Expect(page.GetByRole(AriaRole.Alert)).ToBeVisibleAsync();
+        await CheckScanCues(page, "[1050,780,440,440]", "[[30],[85],[45,50,45]]");
+        await code.FillAsync("MD-012");
         Require(JsonNode.DeepEquals(before, await Snapshot(api, key)), "Un daño sin nota cambió la recepción.");
         await page.GetByTestId("damage-note").FillAsync("Esquina golpeada");
         await submit.ClickAsync();
         await Expect(count).ToHaveTextAsync("12", new() { Timeout = 15_000 });
+        await CheckScanCues(page, "[1050,780,440,440,780]", "[[30],[85],[45,50,45],[85]]");
         var state = await Snapshot(api, key);
         var damaged = state["parcels"]!.AsArray().Single(p => (string?)p!["code"] == "MD-012")!;
         Require((int)state["damaged"]! == 1 && (string?)damaged["note"] == "Esquina golpeada",
             "La incidencia registrada no coincide con la lectura.");
         Verified("Entrada manual de bulto dañado y nota persistida");
+    }
+
+    private static async Task CheckScanCues(IPage page, string tones, string pulses)
+    {
+        var observed = await page.EvaluateAsync<string>("() => JSON.stringify(window.scanCues)");
+        Require(observed == $"{{\"tones\":{tones},\"pulses\":{pulses}}}", $"Señales inesperadas del terminal: {observed}");
     }
 
     private async Task Close(IPage page, IAPIRequestContext api, Guid key)
@@ -268,6 +304,12 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
         var seed = JsonNode.Parse(await response.TextAsync())!;
         var key = Guid.Parse((string)seed["id"]!);
         var page = await Page(tablet, new Uri(options.Site, $"?session={key}&view=operario"));
+        await page.EvaluateAsync("""
+            () => {
+                Object.defineProperty(window, 'AudioContext', {value: undefined});
+                Object.defineProperty(navigator, 'vibrate', {value: undefined});
+            }
+            """);
         await page.GetByTestId("manual-code").FillAsync("MD-011");
         await page.GetByTestId("submit-scan").ClickAsync();
         await Expect(page.GetByTestId("scan-feedback")).ToContainTextAsync("MD-011");

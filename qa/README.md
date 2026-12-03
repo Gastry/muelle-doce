@@ -24,7 +24,7 @@ pwsh qa/Browser/bin/Release/net10.0/playwright.ps1 install chromium webkit
 dotnet run --no-build -c Release --project qa/Browser -- --base http://localhost:8080 --webkit --presentacion --json artifacts/navegador.json
 ```
 
-Dos contextos de navegador abren la supervisión y el terminal. El recorrido decodifica el QR de emparejamiento y la etiqueta visible de la aplicación. La cámara virtual de Chromium entrega fotogramas de la etiqueta al lector. Se comprueban el contador del segundo dispositivo, el reintento, la incidencia con daños y el cierre. La cámara requiere HTTPS o localhost.
+Dos contextos de navegador abren la supervisión y el terminal. El recorrido decodifica el QR de emparejamiento y la etiqueta visible de la aplicación. La cámara virtual de Chromium entrega fotogramas de la etiqueta al lector. Se comprueban el contador del segundo dispositivo, el reintento, la incidencia con daños y el cierre. El recorrido de Chromium registra las llamadas a Web Audio y vibración en la lectura, alta y duplicado, y comprueba su ausencia en los rechazos. La prueba WebKit registra el bulto con ambos canales desactivados. La cámara requiere HTTPS o localhost.
 
 El recorrido abre después el centro de operaciones en escritorio y tablet con una sesión compartida. Ambos comparan alternativas. El primero confirma con el teclado y el segundo recibe el conflicto HTTP 412 al confirmar su borrador antiguo. Tras volver a simular y confirmar, el escritorio recarga las dos decisiones y su orden.
 
