@@ -62,10 +62,24 @@ jobs:
           AZ_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
           AZ_APP: ${{ vars.AZURE_CONTAINER_APP }}
         run: |
-          read -r revision fqdn <<< "$(az containerapp update -g "$AZ_GROUP" -n "$AZ_APP" --image "$IMAGE" --query '[properties.latestRevisionName,properties.configuration.ingress.fqdn]' -o tsv | paste -sd ' ')"
-          test -n "$revision" && test -n "$fqdn"
+          app_id=$(az containerapp show -g "$AZ_GROUP" -n "$AZ_APP" --query id -o tsv)
+          resource="https://management.azure.com$app_id?api-version=2025-01-01"
+          az rest -m get -u "$resource" > "$RUNNER_TEMP/current.json"
+          fqdn=$(jq -er '.properties.configuration.ingress | select(.external and .targetPort == 8080) | .fqdn' "$RUNNER_TEMP/current.json")
+          jq -e --arg image "$IMAGE" '.properties.template | select(.containers | length == 1) |
+            .containers[0].image = $image | {properties: {template: .}}' "$RUNNER_TEMP/current.json" > "$RUNNER_TEMP/update.json"
+          az rest -m patch -u "$resource" --body @"$RUNNER_TEMP/update.json" -o none
+          for attempt in {1..60}; do
+            az rest -m get -u "$resource" > "$RUNNER_TEMP/current.json"
+            revision=$(jq -r --arg image "$IMAGE" '.properties | select(.provisioningState == "Succeeded"
+              and .template.containers[0].image == $image and .latestRevisionName == .latestReadyRevisionName)
+              | .latestReadyRevisionName // empty' "$RUNNER_TEMP/current.json")
+            if [[ -n "$revision" ]]; then break; fi
+            jq -e '.properties.provisioningState != "Failed"' "$RUNNER_TEMP/current.json" > /dev/null
+            sleep 7
+          done
+          test -n "$revision"
           curl --retry 20 --retry-all-errors --retry-delay 4 --max-time 60 -fsS "https://$fqdn/health" | jq -e '.status == "ready"'
-          test "$(az containerapp show -g "$AZ_GROUP" -n "$AZ_APP" --query properties.latestReadyRevisionName -o tsv)" = "$revision"
           curl -fsS "https://$fqdn/api/capabilities" | jq -e '.storage == "SQL Server" and .signalR'
           session=$(curl -fsS -X POST "https://$fqdn/api/sessions" | jq -er .id)
           curl -fsS "https://$fqdn/api/sessions/$session" | jq -e --arg id "$session" '.id == $id'
