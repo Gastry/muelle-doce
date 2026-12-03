@@ -39,12 +39,17 @@ public sealed class ReceptionStore(string connectionString, TimeProvider clock)
         using var seed = new SqlCommand("""
             INSERT INTO dbo.MD_Sessions (Id, Reference) VALUES (@id,'REC-042');
             INSERT INTO dbo.MD_Events (SessionId,Kind,Code,Note,At)
-                VALUES (@id,'opened','','',@now);
+                VALUES (@id,'opened','','',DATEADD(minute,-10,@now));
             INSERT INTO dbo.MD_Parcels (SessionId,Code,Condition,Note,At)
                 SELECT @id, 'MD-' + RIGHT('000'+CAST(n AS varchar(2)),3),
                        CASE WHEN n <= 10 THEN 'ok' ELSE 'pending' END, '',
-                       CASE WHEN n <= 10 THEN @now ELSE NULL END
+                       CASE WHEN n <= 10 THEN DATEADD(minute,n-10,@now) ELSE NULL END
                 FROM (VALUES (1),(2),(3),(4),(5),(6),(7),(8),(9),(10),(11),(12)) seed(n);
+            INSERT INTO dbo.MD_Events (SessionId,Kind,Code,Note,At)
+                SELECT TOP (10) SessionId,'scan',Code,Note,At
+                FROM dbo.MD_Parcels
+                WHERE SessionId=@id AND At IS NOT NULL
+                ORDER BY Code;
             """, db, tx);
         seed.Parameters.Add("@id", SqlDbType.UniqueIdentifier).Value = id;
         seed.Parameters.Add("@now", SqlDbType.DateTimeOffset).Value = clock.GetUtcNow();
