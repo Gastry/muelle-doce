@@ -107,12 +107,21 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
 
     private async Task<(Uri, Guid)> Pair(IPage page, string camera)
     {
-        await page.GetByTestId("label-open").First.ClickAsync();
-        var label = page.GetByTestId("label-qr").First;
+        var samples = page.GetByRole(AriaRole.Button, new() { Name = "QR de prueba", Exact = true });
+        await samples.ClickAsync();
+        var label = page.GetByTestId("label-qr");
         var pixels = QrCamera.ReadScreenshot(await CaptureQr(label));
         Require(QrCamera.Decode(pixels) == "MD-011", "La etiqueta visible no identifica MD-011.");
         QrCamera.WriteVideo(camera, pixels);
-        Verified("El QR impreso en pantalla se decodifica como MD-011");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Probar un duplicado MD-001" }).ClickAsync();
+        await Expect(label).ToHaveAttributeAsync("alt", "Etiqueta QR de MD-001");
+        Require(QrCamera.Decode(QrCamera.ReadScreenshot(await CaptureQr(label))) == "MD-001",
+            "La etiqueta de duplicado no identifica el bulto ya recibido.");
+        await page.GetByLabel("Bulto del manifiesto").SelectOptionAsync("MD-012");
+        await Expect(label).ToHaveAttributeAsync("alt", "Etiqueta QR de MD-012");
+        Require(QrCamera.Decode(QrCamera.ReadScreenshot(await CaptureQr(label))) == "MD-012",
+            "El QR no coincide con el bulto elegido en el manifiesto.");
+        Verified("Los QR de prueba representan el alta, el duplicado y la etiqueta elegida");
         await page.Keyboard.PressAsync("Escape");
 
         await page.GetByTestId("pair-open").First.ClickAsync();
@@ -123,7 +132,10 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
         var query = HttpUtility.ParseQueryString(url.Query);
         Require(query["view"] == "operario", "El QR no apunta a la vista de operario.");
         Require(Guid.TryParse(query["session"], out var key), "Falta una sesión válida en el QR.");
-        Verified("QR de emparejamiento válido con la sesión exclusiva");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Mostrar QR de prueba" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Dialog, new() { Name = "QR de prueba" })).ToBeVisibleAsync();
+        await Expect(label).ToHaveAttributeAsync("alt", "Etiqueta QR de MD-011");
+        Verified("El emparejamiento abre la misma sesión y da paso a las etiquetas");
         await page.Keyboard.PressAsync("Escape");
         return (url, key);
     }
@@ -160,6 +172,14 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
         await CheckLayout(page);
         await Photo(page, "terminal-movil.png");
 
+        await page.GetByRole(AriaRole.Button, new() { Name = "Probar con una etiqueta de ejemplo" }).ClickAsync();
+        await CheckLayout(page);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Usar MD-011 en el terminal" }).ClickAsync();
+        await Expect(code).ToHaveValueAsync("MD-011");
+        await Expect(code).ToBeFocusedAsync();
+        await Expect(count).ToHaveTextAsync("10");
+        await CheckScanCues(page, "[]", "[]");
+        await code.FillAsync("");
         await page.GetByTestId("camera-start").ClickAsync();
         await Expect(code).ToHaveValueAsync("MD-011", new() { Timeout = 20_000 });
         await Expect(feedback).ToContainTextAsync("confirma el registro");
@@ -310,6 +330,14 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
                 Object.defineProperty(navigator, 'vibrate', {value: undefined});
             }
             """);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Probar con una etiqueta de ejemplo" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Probar un duplicado MD-001" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Usar MD-001 en el terminal" }).ClickAsync();
+        await Expect(page.GetByTestId("manual-code")).ToHaveValueAsync("MD-001");
+        Require(JsonNode.DeepEquals(seed, await Snapshot(tablet.APIRequest, key)), "Elegir el ejemplo cambió la recepción.");
+        await page.GetByTestId("submit-scan").ClickAsync();
+        await Expect(page.GetByTestId("scan-feedback")).ToContainTextAsync("MD-001 ya estaba registrado");
+        Require(JsonNode.DeepEquals(seed, await Snapshot(tablet.APIRequest, key)), "El duplicado de ejemplo cambió la recepción.");
         await page.GetByTestId("manual-code").FillAsync("MD-011");
         await page.GetByTestId("submit-scan").ClickAsync();
         await Expect(page.GetByTestId("scan-feedback")).ToContainTextAsync("MD-011");

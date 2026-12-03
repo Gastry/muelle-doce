@@ -28,6 +28,8 @@ Dos contextos de navegador abren la supervisión y el terminal. El recorrido dec
 
 El recorrido abre después el centro de operaciones en escritorio y tablet con una sesión compartida. Ambos comparan alternativas. El primero confirma con el teclado y el segundo recibe el conflicto HTTP 412 al confirmar su borrador antiguo. Tras volver a simular y confirmar, el escritorio recarga las dos decisiones y su orden.
 
+Para las etiquetas de prueba, el arnés decodifica los ejemplos de alta y duplicado y otro bulto elegido en el manifiesto. En el móvil comprueba que elegir un ejemplo devuelve el foco al código y deja el contador en diez. En WebKit confirma un duplicado desde el propio terminal y compara el historial antes y después.
+
 El arnés descarga el CSV desde esa agenda y lee sus campos. Comprueba el nombre del archivo, la codificación, las dos revisiones y un motivo con signo inicial, punto y coma y comillas.
 
 - `--screenshots CARPETA` guarda capturas del recorrido.
