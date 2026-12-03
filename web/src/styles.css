@@ -111,6 +111,21 @@ small {
   align-items: center;
   gap: clamp(24px, 4.3vw, 74px);
 }
+.dedication {
+  margin-block: 0;
+  padding-bottom: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.dedication strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+.dedication span {
+  display: inline-block;
+}
 .brand {
   display: inline-flex;
   align-items: center;
