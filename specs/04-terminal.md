@@ -10,6 +10,7 @@ La persona que recibe la mercancía abre la cámara del móvil. El supervisor se
 | Q2 | Decodificar los dos QR que genera la UI. | El de emparejamiento apunta al mismo origen, a la vista de operario y a la sesión. El de etiqueta contiene MD-011. | [Decodificación de los QR renderizados](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Browser/BrowserJourney.cs#L108) |
 | Q3 | Entregar la etiqueta a la cámara virtual de Chromium y confirmar. Repetir el envío. | El terminal reconoce MD-011, supervisión pasa a once y la repetición aparece como duplicada. En WebKit a tamaño tablet, la entrada manual también deja once recibidos. | [Recorrido con cámara](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Browser/BrowserJourney.cs#L138) · [Entrada manual en tablet](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Browser/BrowserJourney.cs#L258) |
 | Q4 | Con la API .NET, suscribirse a una sesión y registrar un bulto desde otro puesto. | Tras recibir `changed` el supervisor puede leer el alta ya confirmada. La web vuelve a consultar periódicamente en los destinos que usan sondeo. | [Notificación tras el commit](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ReceptionHttpTests.cs#L299) · [Cliente Angular](../web/src/session.ts) |
+| Q5 | Leer MD-011 por cámara, registrarlo y repetir el envío. Probar también un daño sin nota. | Una señal breve al reconocer el QR, una más larga tras el alta y dos breves en el duplicado. El rechazo conserva el mensaje de error y omite la señal de alta. | [Recorrido del terminal](../qa/Browser/BrowserJourney.cs) |
 
 ## Plan y tareas
 
@@ -24,3 +25,5 @@ Angular comparte el servicio de sesión entre los dos puestos. La lectura de cá
 | QR-05 | API · [hub](../server/Api/Program.cs) | Avisar al grupo de la sesión después de confirmar una lectura nueva. | LE-03 | Q4 |
 | QR-06 | Interfaz · [sesión Angular](../web/src/session.ts) | Volver a consultar la recepción al recibir un aviso o al vencer el intervalo de sondeo. | AP-04, QR-05 | Q4 |
 | QR-07 | Aceptación · [recorrido](../qa/Browser/BrowserJourney.cs) | Emparejar dos contextos mediante el QR renderizado y medir el cambio del contador desde el segundo puesto. | QR-02, QR-03, QR-04, QR-06 | Q2, Q3 |
+| QR-08 | Interfaz · [señales del terminal](../web/src/scan-signals.ts) | Emitir sonido y vibración en la lectura y según el resultado persistido, con confirmación visual disponible. | QR-03, QR-04 | Q5 |
+| QR-09 | Aceptación · [recorrido](../qa/Browser/BrowserJourney.cs) | Observar tonos y pulsos durante una lectura de cámara, un alta, un duplicado y un rechazo. | QR-08 | Q5 |
