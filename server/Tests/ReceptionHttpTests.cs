@@ -35,6 +35,66 @@ public sealed class ReceptionHttpTests(SqlApiFixture api) : IClassFixture<SqlApi
     }
 
     [Fact]
+    public async Task ParallelOpeningsPersistIndependentInitialHistories()
+    {
+        const int terminals = 12;
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var openings = Enumerable.Range(0, terminals).Select(async _ =>
+        {
+            await start.Task;
+            return await api.New();
+        }).ToArray();
+        start.SetResult();
+        var sessions = await Task.WhenAll(openings);
+        Assert.Equal(terminals, sessions.Select(s => s.Id).Distinct().Count());
+        var persisted = await Task.WhenAll(sessions.Select(s => api.Read(s.Id)));
+        foreach (var (opened, stored) in sessions.Zip(persisted))
+        {
+            Assert.Equal(opened.Id, stored.Id);
+            Assert.Equal(10, stored.Received);
+            Assert.Equal(11, stored.Events.Count);
+            Assert.Equal("opened", stored.Events[^1].Kind);
+            Assert.Equal(Enumerable.Range(1,10).Reverse().Select(i => $"MD-{i:D3}"),
+                stored.Events.Where(e => e.Kind == "scan").Select(e => e.Code));
+            Assert.Equal(opened.Events, stored.Events);
+            Assert.Equal(opened.Parcels, stored.Parcels);
+        }
+    }
+
+    [Fact]
+    public async Task ConcurrentIndependentSessionsCanOpenScanAndReadTheirOwnHistory()
+    {
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var work = Enumerable.Range(0, 8).Select(async terminal =>
+        {
+            await start.Task;
+            var session = await api.New();
+            var note = $"Incidencia del terminal {terminal}";
+            var writes = await Task.WhenAll(api.Scan(session.Id, condition: "damaged", note: note),
+                api.Scan(session.Id, condition: "damaged", note: note));
+            var outcomes = new List<string>();
+            foreach (var response in writes)
+            {
+                using (response)
+                {
+                    response.EnsureSuccessStatusCode();
+                    outcomes.Add((await response.Content.ReadFromJsonAsync<ScanResult>())!.Outcome);
+                }
+            }
+            Assert.Equal(new[] { "duplicate", "registered" }, outcomes.Order());
+            var stored = await api.Read(session.Id);
+            Assert.Equal(11, stored.Received);
+            Assert.Equal(1, stored.Damaged);
+            Assert.Equal(note, Assert.Single(stored.Events, e => e.Code == "MD-011").Note);
+            Assert.Equal(session.Events.Count + 1, stored.Events.Count);
+            return stored.Id;
+        }).ToArray();
+        start.SetResult();
+        var ids = await Task.WhenAll(work);
+        Assert.Equal(8, ids.Distinct().Count());
+    }
+
+    [Fact]
     public async Task HistorialInicialTrazaCadaBultoRecibido()
     {
         var session = await api.New();

@@ -9,7 +9,10 @@ public sealed class ShiftStore(string connectionString, TimeProvider clock)
     public Task Initialize(CancellationToken ct) =>
         SqlMigration.Apply(connectionString, 2, "002_Turnos.sql", ct);
 
-    public async Task<ShiftState> Get(Guid id, CancellationToken ct)
+    public Task<ShiftState> Get(Guid id, CancellationToken ct) =>
+        SqlTransactionRetry.Run(() => GetOnce(id, ct), ct);
+
+    private async Task<ShiftState> GetOnce(Guid id, CancellationToken ct)
     {
         await using var db = new SqlConnection(connectionString);
         await db.OpenAsync(ct);
@@ -19,7 +22,10 @@ public sealed class ShiftStore(string connectionString, TimeProvider clock)
         return current;
     }
 
-    public async Task<ShiftState> Decide(Guid id, string etag, DecisionRequest input, CancellationToken ct)
+    public Task<ShiftState> Decide(Guid id, string etag, DecisionRequest input, CancellationToken ct) =>
+        SqlTransactionRetry.Run(() => DecideOnce(id, etag, input, ct), ct);
+
+    private async Task<ShiftState> DecideOnce(Guid id, string etag, DecisionRequest input, CancellationToken ct)
     {
         await using var db = new SqlConnection(connectionString);
         await db.OpenAsync(ct);
@@ -58,10 +64,13 @@ public sealed class ShiftStore(string connectionString, TimeProvider clock)
         // A preview never creates a row, even when the session predates migration 002.
         string parentLock = write ? "XLOCK,ROWLOCK" : "HOLDLOCK,ROWLOCK";
         using var query = new SqlCommand($"""
-            SELECT Id FROM dbo.MD_Sessions WITH ({parentLock}) WHERE Id=@id;
-            SELECT TOP (1) Loads FROM dbo.MD_ShiftDecisions WHERE SessionId=@id ORDER BY Revision DESC;
+            SELECT Id FROM dbo.MD_Sessions WITH ({parentLock}, FORCESEEK (PK_MD_Sessions (Id))) WHERE Id=@id;
+            SELECT TOP (1) Loads
+                FROM dbo.MD_ShiftDecisions WITH (FORCESEEK (PK_MD_ShiftDecisions (SessionId)))
+                WHERE SessionId=@id ORDER BY Revision DESC;
             SELECT Revision,At,Delay,Strategy,Reason,WaitMinutes,Moved
-                FROM dbo.MD_ShiftDecisions WHERE SessionId=@id ORDER BY Revision DESC;
+                FROM dbo.MD_ShiftDecisions WITH (FORCESEEK (PK_MD_ShiftDecisions (SessionId)))
+                WHERE SessionId=@id ORDER BY Revision DESC;
             """, db, tx);
         query.Parameters.Add("@id", SqlDbType.UniqueIdentifier).Value = id;
         using var reader = await query.ExecuteReaderAsync(ct);

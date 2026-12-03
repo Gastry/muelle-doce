@@ -8,38 +8,56 @@ public sealed class ReceptionStore(string connectionString, TimeProvider clock)
     public Task Initialize(CancellationToken ct = default) =>
         SqlMigration.Apply(connectionString, 1, "001_Recepciones.sql", ct);
 
-    public async Task<Session> Create(CancellationToken ct)
+    public Task<Session> Create(CancellationToken ct) =>
+        SqlTransactionRetry.Run(() => CreateOnce(ct), ct);
+
+    private async Task<Session> CreateOnce(CancellationToken ct)
     {
         var id = Guid.NewGuid();
         await using var db = new SqlConnection(connectionString);
         await db.OpenAsync(ct);
         using var tx = db.BeginTransaction();
         using var seed = new SqlCommand("""
-            INSERT INTO dbo.MD_Sessions (Id, Reference) VALUES (@id,'REC-042');
+            SET NOCOUNT ON;
+            DECLARE @parcels TABLE (Code varchar(6) PRIMARY KEY, Condition varchar(7), Note nvarchar(160), At datetimeoffset(7));
+            DECLARE @events TABLE (Id bigint PRIMARY KEY, Kind varchar(8), Code varchar(6), Note nvarchar(160), At datetimeoffset(7));
+            INSERT INTO dbo.MD_Sessions (Id, Reference)
+                OUTPUT inserted.Reference, inserted.Closed, inserted.CloseNote
+                VALUES (@id,'REC-042');
             INSERT INTO dbo.MD_Events (SessionId,Kind,Code,Note,At)
+                OUTPUT inserted.Id, inserted.Kind, inserted.Code, inserted.Note, inserted.At INTO @events
                 VALUES (@id,'opened','','',DATEADD(minute,-10,@now));
             INSERT INTO dbo.MD_Parcels (SessionId,Code,Condition,Note,At)
+                OUTPUT inserted.Code, inserted.Condition, inserted.Note, inserted.At INTO @parcels
                 SELECT @id, 'MD-' + RIGHT('000'+CAST(n AS varchar(2)),3),
                        CASE WHEN n <= 10 THEN 'ok' ELSE 'pending' END, '',
                        CASE WHEN n <= 10 THEN DATEADD(minute,n-10,@now) ELSE NULL END
                 FROM (VALUES (1),(2),(3),(4),(5),(6),(7),(8),(9),(10),(11),(12)) seed(n);
             INSERT INTO dbo.MD_Events (SessionId,Kind,Code,Note,At)
-                SELECT TOP (10) SessionId,'scan',Code,Note,At
-                FROM dbo.MD_Parcels
-                WHERE SessionId=@id AND At IS NOT NULL
+                OUTPUT inserted.Id, inserted.Kind, inserted.Code, inserted.Note, inserted.At INTO @events
+                SELECT TOP (10) @id,'scan',Code,Note,At FROM @parcels WHERE At IS NOT NULL
                 ORDER BY Code;
+            SELECT Code,Condition,Note,At FROM @parcels ORDER BY Code;
+            SELECT Kind,Code,Note,At FROM @events ORDER BY Id DESC;
             """, db, tx);
         seed.Parameters.Add("@id", SqlDbType.UniqueIdentifier).Value = id;
         seed.Parameters.Add("@now", SqlDbType.DateTimeOffset).Value = clock.GetUtcNow();
-        await seed.ExecuteNonQueryAsync(ct);
-        var session = await Snapshot(db, tx, id, true, ct);
+        // Build the response from this transaction's actual INSERT outputs. Concurrent
+        // initializations can return their own history without touching other sessions' events.
+        Session session;
+        using (var reader = await seed.ExecuteReaderAsync(ct))
+            session = await ReadSession(reader, id, ct);
         await tx.CommitAsync(ct);
         return session;
     }
 
     // Every operation first locks the parent. Shared readers see the same transaction
     // boundary for the header, parcels and timeline. Exclusive writers serialize per session.
-    private async Task<T> InSession<T>(Guid id, bool write,
+    private Task<T> InSession<T>(Guid id, bool write,
+        Func<SqlConnection, SqlTransaction, Session, Task<T>> run, CancellationToken ct) =>
+        SqlTransactionRetry.Run(() => InSessionOnce(id, write, run, ct), ct);
+
+    private async Task<T> InSessionOnce<T>(Guid id, bool write,
         Func<SqlConnection, SqlTransaction, Session, Task<T>> run, CancellationToken ct)
     {
         await using var db = new SqlConnection(connectionString);
@@ -96,12 +114,21 @@ public sealed class ReceptionStore(string connectionString, TimeProvider clock)
     {
         var parentLock = write ? "XLOCK,ROWLOCK" : "HOLDLOCK,ROWLOCK";
         using var query = new SqlCommand($"""
-            SELECT Reference,Closed,CloseNote FROM dbo.MD_Sessions WITH ({parentLock}) WHERE Id=@id;
-            SELECT Code,Condition,Note,At FROM dbo.MD_Parcels WHERE SessionId=@id ORDER BY Code;
-            SELECT Kind,Code,Note,At FROM dbo.MD_Events WHERE SessionId=@id ORDER BY Id DESC;
+            SELECT Reference,Closed,CloseNote
+                FROM dbo.MD_Sessions WITH ({parentLock}, FORCESEEK (PK_MD_Sessions (Id))) WHERE Id=@id;
+            SELECT Code,Condition,Note,At
+                FROM dbo.MD_Parcels WITH (FORCESEEK (PK_MD_Parcels (SessionId))) WHERE SessionId=@id ORDER BY Code;
+            SELECT Kind,Code,Note,At
+                FROM dbo.MD_Events WITH (FORCESEEK (IX_MD_Events_Session (SessionId)))
+                WHERE SessionId=@id ORDER BY Id DESC;
             """, db, tx);
         query.Parameters.Add("@id", SqlDbType.UniqueIdentifier).Value = id;
         using var reader = await query.ExecuteReaderAsync(ct);
+        return await ReadSession(reader, id, ct);
+    }
+
+    private static async Task<Session> ReadSession(SqlDataReader reader, Guid id, CancellationToken ct)
+    {
         if (!await reader.ReadAsync(ct)) throw new RuleException(404, "La sesión no existe.");
         var reference = reader.GetString(0);
         var closed = reader.GetBoolean(1);
