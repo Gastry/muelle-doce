@@ -74,19 +74,17 @@ def capture(base, folder):
         expect(page.get_by_test_id("received-count")).to_have_text("10")
         page.evaluate("document.fonts.ready")
         images["first"] = shot(page.locator(".manifest"))
-        page.get_by_test_id("pair-open").click()
-        qr = shot(page.get_by_test_id("pair-qr"))
-        pairing = decode(qr)
-        assert pairing == page.locator("#session-link").input_value()
-        images["pair"] = qr
-        page.get_by_label("Cerrar diálogo").click()
         page.get_by_test_id("label-open").click()
         page.locator("#select-label").select_option("MD-011")
         expect(page.get_by_test_id("label-qr")).to_be_visible()
         qr = shot(page.get_by_test_id("label-qr"))
         assert decode(qr) == "MD-011"
         images["label"] = shot(page.locator(".paper-label"))
-        page.get_by_label("Cerrar diálogo").click()
+        page.get_by_role("button", name="Enlazar terminal móvil").click()
+        pairing = decode(shot(page.get_by_test_id("pair-qr")))
+        assert pairing == page.locator("#session-link").input_value()
+        page.get_by_role("button", name="Volver a la etiqueta MD-011").click()
+        page.get_by_role("button", name="Cerrar diálogo").click()
 
         source = camera_fixture(qr, folder)
         mobile = pw.chromium.launch(args=["--use-fake-ui-for-media-stream","--use-fake-device-for-media-stream",
@@ -94,7 +92,6 @@ def capture(base, folder):
         phone = mobile.new_page(viewport={"width":390,"height":844}, locale="es-ES", permissions=["camera"])
         phone.goto(pairing)
         phone.evaluate("document.fonts.ready")
-        phone.get_by_test_id("camera-start").click()
         expect(phone.get_by_test_id("manual-code")).to_have_value("MD-011", timeout=15000)
         images["form"] = shot(phone.locator(".scan-form"))
         phone.get_by_test_id("submit-scan").click()
@@ -169,10 +166,17 @@ def scenes(shots, failure, count):
     image,d=card(6,"Supervisión","Diez de doce\nbultos.","Una sesión nueva abre el muelle con diez lecturas confirmadas.\nQuedan dos etiquetas pendientes de recepción.")
     fit(image,shots["first"],(433,181,810,260))
 
-    image,d=card(6,"Emparejamiento","Un móvil,\nla misma\nrecepción.","El primer QR enlaza el navegador del operario con el escritorio.\nEl segundo identifica un bulto del manifiesto.")
+    image,d=card(6,"Emparejamiento","Un móvil,\nla misma\nrecepción.","En la web, pulsa «Enlazar terminal móvil» junto a la etiqueta.\nDesde este vídeo, abre el lector con el QR de la izquierda y lee el bulto de la derecha.")
     d.rounded_rectangle((463,156,765,494),radius=12,fill="#f7f8ef")
-    text(d,(488,181),"Acceso al terminal",22,INK,True)
-    fit(image,shots["pair"],(485,223,258,245))
+    text(d,(488,181),"Probar el terminal",22,INK,True)
+    # The film can be paused months later. Give each viewer a live terminal
+    # instead of sending their phone to the workstation used during recording.
+    address = "https://muelle-doce.gastry.es/?view=operario&scan=1"
+    modules = cv2.QRCodeEncoder_create().encode(address)
+    qr = ImageOps.expand(Image.fromarray(modules), border=4, fill=255)
+    qr = qr.resize((qr.width*5, qr.height*5), Image.Resampling.NEAREST)
+    assert decode(qr.convert("RGB")) == address
+    image.paste(qr, (614-qr.width//2, 344-qr.height//2))
     fit(image,shots["label"],(784,156,439,338),"#f7f8ef")
 
     image,d=card(6,"Terminal web","Leer\nMD-011.","Una cámara virtual lee la etiqueta real que generó la aplicación.\nEl operario revisa el código antes de confirmar la entrada.")
