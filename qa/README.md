@@ -1,6 +1,6 @@
 # Aceptación independiente en C#
 
-Los dos proyectos .NET 10 de esta carpeta prueban el sistema por HTTP y desde el navegador. Derivan sus expectativas de los contratos de [recepción](../SPEC.md) y [turno](../TURNO.md). La [suite del servidor](../server/Tests/) ejecuta por separado los casos de dominio, SQL Server y SignalR.
+¿Qué ve el ordenador cuando el móvil registra una caja? El arnés de aceptación es el conjunto de programas que prepara esa situación, abre los dos puestos y comprueba el resultado automáticamente. Aquí hay dos proyectos en C# con .NET 10. Uno envía peticiones a la API y consulta qué se guardó. El otro maneja el navegador y lee el QR que aparece en la pantalla. Las expectativas salen de las reglas de [recepción](../SPEC.md) y [turno](../TURNO.md). Las pruebas de reglas, SQL Server y avisos entre puestos se ejecutan también en la [suite del servidor](../server/Tests/).
 
 ## Contrato de la API con xUnit
 
