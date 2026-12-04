@@ -17,7 +17,7 @@ import { ScanSignals } from './scan-signals'
 import { GuideComponent } from './guide/guide.component'
 import { PairPanelComponent } from './pair-panel'
 
-type Modal = 'label' | 'detail' | 'history' | 'close' | 'reset' | null
+type Modal = 'label' | 'gallery' | 'detail' | 'history' | 'close' | 'reset' | null
 type View = 'supervision' | 'operario' | 'turno'
 type Filter = 'all' | Condition
 
@@ -52,6 +52,12 @@ export class App implements OnInit {
   readonly query = signal('')
   readonly filter = signal<Filter>('pending')
   readonly selection = signal('')
+  private readonly pendingAtOpen = signal(new Set<string>())
+  readonly galleryParcels = computed(() => {
+    const parcels = this.session()?.parcels ?? []
+    const pending = this.pendingAtOpen()
+    return [...parcels.filter(p => pending.has(p.code)), ...parcels.filter(p => !pending.has(p.code))]
+  })
   readonly visible = computed(() => {
     const term = this.query().trim().toUpperCase()
     return (
@@ -167,6 +173,9 @@ export class App implements OnInit {
     if (!document.hidden) void this.api.sync()
   }
   show(modal: Exclude<Modal, null>, code?: string) {
+    if (modal === 'gallery') {
+      this.pendingAtOpen.set(new Set(this.session()?.parcels.filter(p => p.condition === 'pending').map(p => p.code)))
+    }
     this.modal.set(modal)
     this.actionError.set('')
     if (modal === 'label' || modal === 'detail') {

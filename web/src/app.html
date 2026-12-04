@@ -142,7 +142,9 @@
             Plano de carga
           </div>
           <dock-load-map [parcels]="s.parcels"></dock-load-map>
-          <span class="map-axis" aria-hidden="true">X / Y</span>
+          <button type="button" class="map-labels" aria-haspopup="dialog" (click)="show('gallery')">
+            QR de los bultos
+          </button>
         </div>
       </section>
 
@@ -183,7 +185,7 @@
                 <th>Bulto</th>
                 <th>Estado</th>
                 <th>Hora</th>
-                <th><span class="sr">Detalle</span></th>
+                <th class="end">Etiqueta</th>
               </tr>
             </thead>
             <tbody>
@@ -191,7 +193,8 @@
                 <tr>
                   <td class="parcel-code">
                     <span class="box-icon" aria-hidden="true"></span>
-                    {{ p.code }}
+                    <button type="button" class="parcel-detail" [attr.aria-label]="'Detalle de ' + p.code"
+                      (click)="show('detail', p.code)">{{ p.code }}</button>
                   </td>
                   <td>
                     <span class="status" [attr.data-condition]="p.condition">
@@ -204,10 +207,11 @@
                     <button
                       type="button"
                       class="text-btn"
-                      [attr.aria-label]="'Detalle de ' + p.code"
-                      (click)="show('detail', p.code)"
+                      aria-haspopup="dialog"
+                      [attr.aria-label]="'Ver QR de ' + p.code"
+                      (click)="show('label', p.code)"
                     >
-                      Ver
+                      Ver QR
                     </button>
                   </td>
                 </tr>
@@ -424,6 +428,7 @@
 <dialog
   #dialog
   class="dialog"
+  [class.label-gallery-dialog]="modal() === 'gallery'"
   (close)="closedDialog()"
   (cancel)="cancelDialog($event)"
   aria-labelledby="modal-heading"
@@ -439,6 +444,21 @@
     </button>
   </div>
   @switch (modal()) {
+    @case ('gallery') {
+      <h2 id="modal-heading">QR de los bultos</h2>
+      <p>Enfoca la etiqueta con el terminal del móvil y confirma el registro. Verás aquí cómo cambia el estado.</p>
+      <div class="label-gallery">
+        @for (p of galleryParcels(); track p.code) {
+          <article [attr.aria-label]="p.code">
+            <h3>{{ p.code }}</h3>
+            <span class="status" [attr.data-condition]="p.condition"><i></i>{{ labels[p.condition] }}</span>
+            <dock-qr [value]="p.code" [description]="'Etiqueta QR de ' + p.code" />
+            <button type="button" class="pair-link" aria-haspopup="dialog"
+              (click)="openPairing(session()?.id, p.code)">Enlazar terminal móvil</button>
+          </article>
+        }
+      </div>
+    }
     @case ('label') {
       <h2 id="modal-heading">QR de prueba</h2>
       <p>{{ view() === 'operario'
