@@ -23,7 +23,7 @@ El selector **Cambiar de puesto** de la cabecera reúne las tres vistas de tu se
 ### Del turno al bulto
 
 1. Abre la recepción de REC-042 en el ordenador. Tu recepción empieza con diez bultos identificados de doce previstos. Puedes consultar el manifiesto, buscar una referencia y ver sus lecturas.
-2. Abre **QR de prueba**, elige un bulto y pulsa **Enlazar terminal móvil** junto a su etiqueta. Con la cámara normal del teléfono, lee el QR de acceso y permite usar la cámara. En el ordenador pulsa **Volver a la etiqueta**. El terminal reconoce el bulto y tú confirmas el alta. También puedes iniciar este recorrido desde la etiqueta MD-011 de la portada o de la [presentación](https://muelle-doce.gastry.es/presentacion/#caso).
+2. En el plano de carga abre **QR de los bultos**. Verás primero las etiquetas pendientes. También puedes pulsar **Ver QR** en la fila de un bulto concreto. Pulsa **Enlazar terminal móvil** junto a la etiqueta que quieras escanear. Con la cámara normal del teléfono, lee el QR de acceso y permite usar la cámara. En el ordenador pulsa **Volver a la etiqueta**. El terminal reconoce el bulto y tú confirmas el alta. También puedes iniciar este recorrido desde la etiqueta MD-011 de la portada o de la [presentación](https://muelle-doce.gastry.es/presentacion/#caso).
 3. Vuelve a leer la etiqueta. El terminal reconoce el reintento y el contador permanece en once. Registra **MD-012** como dañado con una nota, revisa el historial y cierra la entrega.
 
 La cámara emite un pitido y una vibración breves al reconocer la etiqueta. Al guardar, un pulso más largo confirma el alta y dos cortos indican un duplicado. El mensaje en pantalla confirma el resultado en todos los dispositivos.

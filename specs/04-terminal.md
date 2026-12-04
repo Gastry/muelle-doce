@@ -14,6 +14,7 @@ La persona que recibe la mercancía abre la cámara del móvil. El supervisor se
 | Q6 | Abrir las etiquetas desde supervisión, desde el emparejamiento y desde el terminal. | En una recepción nueva se pueden mostrar MD-011 para un alta y MD-001 para un duplicado, y elegir el resto del manifiesto. En un único móvil, elegir un ejemplo devuelve el foco al código y mantiene el contador en diez hasta confirmar. | [Recorrido de emparejamiento y terminal](../qa/Browser/BrowserJourney.cs) |
 | Q7 | Recorrer Turno, Supervisión y Terminal con el teclado. | La cabecera identifica los tres puestos dentro del mismo marco y marca solo el actual. El foco es visible y el marco se conserva al reducir el movimiento. | [Navegación entre puestos](../qa/Browser/BrowserJourney.cs) |
 | Q8 | Enlazar un móvil desde una etiqueta del manifiesto, la portada o la diapositiva «Un bulto, dos lecturas». | El móvil solicita la cámara de la recepción enlazada y permite reintentar o escribir el código si se deniega. Cerrar el diálogo devuelve a la etiqueta elegida. El inventario cambia al confirmar. | [Recorrido de navegador](../qa/Browser/BrowserJourney.cs) |
+| Q9 | Abrir los QR del plano o el QR de una fila. | Al abrir la galería aparecen primero los pendientes. El móvil puede leer la etiqueta mostrada y la confirmación actualiza su estado en la misma posición. | [Recorrido en dos navegadores](../qa/Browser/BrowserJourney.cs) |
 
 ## Plan y tareas
 
@@ -37,3 +38,5 @@ Angular comparte el servicio de sesión entre los dos puestos. La lectura de cá
 | QR-14 | Interfaz · [panel de enlace](../web/src/pair-panel.ts) | Abrir el lector desde la etiqueta conservando la recepción y el bulto. | QR-02, QR-03, PU-12 | Q8 |
 | QR-15 | Coordinación · [presentación](../presentacion/index.html) | Mostrar el mismo emparejamiento desde la diapositiva de la etiqueta. | QR-14 | Q8 |
 | QR-16 | Aceptación · [navegador](../qa/Browser/BrowserJourney.cs) | Decodificar el QR de enlace, abrir el móvil y verificar la lectura y el retorno. | QR-14, QR-15 | Q8 |
+| QR-17 | Interfaz · [supervisión](../web/src/app.html) | Exponer las etiquetas en el plano y el manifiesto. | QR-14 | Q9 |
+| QR-18 | Aceptación · [navegador](../qa/Browser/BrowserJourney.cs) | Leer un QR del plano con la cámara virtual y verificar su estado tras confirmar. | QR-17 | Q9 |
