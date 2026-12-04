@@ -67,7 +67,16 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
         string camera = Path.Combine(Path.GetTempPath(), $"muelle-{Guid.NewGuid():N}.y4m");
         try
         {
-            var (mobileUrl, key) = await Pair(supervisor, camera);
+            var (mobileUrl, key) = await Pair(supervisor);
+            await supervisor.GetByRole(AriaRole.Button, new() { Name = "QR de los bultos" }).ClickAsync();
+            var gallery = supervisor.GetByRole(AriaRole.Dialog, new() { Name = "QR de los bultos" });
+            var cards = gallery.GetByRole(AriaRole.Article);
+            await Expect(cards).ToHaveCountAsync(12);
+            await Expect(cards.Nth(0)).ToContainTextAsync("MD-011");
+            await Expect(cards.Nth(1)).ToContainTextAsync("MD-012");
+            var printed = QrCamera.ReadScreenshot(await CaptureQr(cards.First.GetByRole(AriaRole.Img)));
+            Require(QrCamera.Decode(printed) == "MD-011", "La primera etiqueta del plano debe abrir MD-011.");
+            QrCamera.WriteVideo(camera, printed);
             await using var handset = await playwright.Chromium.LaunchAsync(new()
             {
                 Args = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
@@ -84,6 +93,10 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
             // Opening an ordinary terminal still leaves camera activation to the operator.
             await terminal.ReloadAsync();
             await Scan(terminal, count, desktop.APIRequest, key);
+            await Expect(cards.Nth(0)).ToContainTextAsync("Recibido");
+            await Expect(cards.Nth(1)).ToContainTextAsync("Dañado");
+            await Expect(cards.Nth(1)).ToContainTextAsync("MD-012");
+            await supervisor.Keyboard.PressAsync("Escape");
             await Close(supervisor, desktop.APIRequest, key);
         }
         finally { File.Delete(camera); }
@@ -167,17 +180,20 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
         await search.FillAsync("");
         await filter.SelectOptionAsync("pending");
         await Expect(page.Locator("tbody tr")).ToHaveCountAsync(2);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Ver QR de MD-012" }).ClickAsync();
+        Require(QrCamera.Decode(QrCamera.ReadScreenshot(await CaptureQr(page.GetByTestId("label-qr")))) == "MD-012",
+            "Ver QR debe mostrar el bulto de la fila elegida.");
+        await page.Keyboard.PressAsync("Escape");
         Verified("Filtro por estado, búsqueda y detalle del manifiesto");
     }
 
-    private async Task<(Uri, Guid)> Pair(IPage page, string camera)
+    private async Task<(Uri, Guid)> Pair(IPage page)
     {
         var samples = page.GetByRole(AriaRole.Button, new() { Name = "QR de prueba", Exact = true });
         await samples.ClickAsync();
         var label = page.GetByTestId("label-qr");
         var pixels = QrCamera.ReadScreenshot(await CaptureQr(label));
         Require(QrCamera.Decode(pixels) == "MD-011", "La etiqueta visible no identifica MD-011.");
-        QrCamera.WriteVideo(camera, pixels);
         await page.GetByRole(AriaRole.Button, new() { Name = "Probar un duplicado MD-001" }).ClickAsync();
         await Expect(label).ToHaveAttributeAsync("alt", "Etiqueta QR de MD-001");
         Require(QrCamera.Decode(QrCamera.ReadScreenshot(await CaptureQr(label))) == "MD-001",
