@@ -1,6 +1,6 @@
 # Muelle Doce · centro de operaciones
 
-Cada [sesión de recepción](SPEC.md) tiene una agenda propia. REC-042 enlaza con la recepción y su escáner. Las otras seis referencias son citas del turno. El supervisor puede simular un retraso, comparar dos estrategias, justificar una decisión y compartir el turno con otra persona.
+Un camión sigue descargando cuando llega la hora del siguiente. El supervisor puede probar si compensa mover una cita a otro muelle, ver cuánto tiempo se ahorraría y dejar escrito por qué elige ese plan. Cada [recepción](SPEC.md) tiene su propia agenda. REC-042 es el camión cuya mercancía se puede escanear. Las otras seis referencias son citas del mismo turno. [Ejemplo de media hora de retraso](specs/05-simulacion.md)
 
 ## Agenda y algoritmo
 

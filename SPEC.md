@@ -1,6 +1,6 @@
 # Muelle Doce · recepción de mercancías
 
-Una sesión ficticia agrupa la recepción REC-042 y su [turno de siete citas](TURNO.md). El supervisor comparte un enlace de sesión con los operarios. Cada visitante puede abrir otra recepción aislada. El [acuerdo de agentes](AGENTS.md) asigna los cambios de contrato y la [guía de aceptación](qa/README.md) explica cómo verificar ambos entornos.
+En esta demo, el ordenador y el móvil de un operario comparten una recepción mediante un enlace. Así, cuando el móvil registra una caja, el supervisor puede verla en su lista. Cada visitante puede empezar otra recepción con sus propios bultos e historial. REC-042 es la descarga en curso dentro de un [turno de siete citas](TURNO.md). Para recorrer el ejemplo, empieza por [la ficha de escaneo](specs/02-lecturas.md). Para cambiar la regla o verificarla, consulta los [acuerdos de trabajo](AGENTS.md) y la [guía de pruebas](qa/README.md).
 
 La cabecera identifica a Juan Mauricio Piano Monzó como autor de la demo para Improving Logistics & Consulting. La dedicatoria es común a los tres puestos. La [ficha de publicación](specs/08-publicacion.md) recoge su comprobación en la web publicada.
 

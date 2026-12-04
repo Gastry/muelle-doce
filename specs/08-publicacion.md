@@ -1,34 +1,41 @@
-# 08 · Publicar una revisión comprobada en Azure
+# 08 · Cómo llega la versión probada a la demo pública
 
-El responsable de la demo quiere identificar el código de la imagen, limitar quién puede desplegarla y comprobar una recepción en el servicio publicado. La publicación de la imagen y la aceptación del entorno son dos hitos distintos. [Configuración del entorno](../deploy/azure/README.md)
+Cuando el responsable abre el enlace del portfolio, ¿cómo se comprueba que está usando la versión que se probó? GitHub identifica el código que pasó las pruebas. Después de publicarlo, el proceso abre una recepción en Azure y la vuelve a consultar.
+
+[Configuración del entorno](../deploy/azure/README.md)
 
 ## Criterios de aceptación
 
-| ID | Situación y acción | Resultado observable | Evidencia o comprobación de cierre |
-|---|---|---|---|
-| P1 | Elegir un commit de `main` y solicitar la publicación de imagen. | El flujo exige los dos trabajos de CI satisfactorios para ese SHA, publica en GHCR y obtiene un digest SHA-256. | [Flujo de GitHub](../.github/workflows/azure.yml) · [Ejecución de imagen](https://github.com/Gastry/muelle-doce/actions/runs/47139207937) |
-| P2 | Inspeccionar los recursos de la demo. | Container Apps usa el perfil de consumo de cero a una réplica. Azure SQL está en modalidad gratuita con pausa al agotar el límite. La API y GitHub tienen identidades distintas. | [Configuración registrada](../deploy/azure/README.md#recursos-de-la-demo) |
-| P3 | Conectar la identidad de la API a la base dedicada por la red autorizada. | La identidad puede usar la base de la demo y aplicar las migraciones. Se retira la regla temporal de inicialización. | Verificado en MuelleDoce con identidad administrada, reglas de salida por base y retirada de la regla temporal. [Permisos SQL](../deploy/azure/usuario-api.sql) |
-| P4 | Publicar el digest en Azure y crear una recepción por HTTPS. | La revisión lista corresponde a la imagen. La API anuncia SQL Server y SignalR. El alta y la lectura posterior devuelven el mismo identificador. | [Ejecución completa y prueba de persistencia](https://github.com/Gastry/muelle-doce/actions/runs/47141759812/attempts/2). |
-| P5 | Abrir la demo o su presentación desde el enlace compartido. | La cabecera, la portada, el PDF y el README identifican a Juan Mauricio Piano Monzó y a Improving Logistics & Consulting. | [Cabecera](../web/src/app.html) · [Portada](../presentacion/index.html) · [PDF](../presentacion/muelle-doce.pdf) |
-| P6 | Entrar por la raíz y probar la demo sin acompañamiento. | La guía permite ejecutar dos lecturas, consultar el movimiento guardado y abrir los tres puestos. Las tarjetas explican las tecnologías y enlazan las reglas, el fallo detectado por un agente y las pruebas de CI. | [Guía](../web/src/guide/guide.html) · [Recorrido de aceptación](../qa/Browser/BrowserJourney.cs) |
+**Publicar exactamente el código que pasó las pruebas (P1).** Se elige una revisión de la rama principal (`main`). GitHub comprueba que las dos series de pruebas pasaron para ese mismo identificador de código (SHA). Publica el contenedor en su registro de imágenes (GHCR) y obtiene una huella SHA-256 que identifica ese paquete concreto. [Flujo de GitHub](../.github/workflows/azure.yml) · [Ejecución de imagen](https://github.com/Gastry/muelle-doce/actions/runs/47139207937)
+
+**Revisar los recursos de la demo (P2).** En la configuración documentada, Azure Container Apps usa entre cero y una instancia. La base Azure SQL tiene activada la oferta gratuita con pausa al agotar la cuota. La aplicación y GitHub se identifican ante Azure con cuentas de servicio distintas. [Configuración registrada](../deploy/azure/README.md#recursos-de-la-demo)
+
+**Dar acceso a la base de la demo (P3).** La API se conecta desde la red autorizada y usa su identidad administrada para trabajar con la base y aplicar cambios en sus tablas. Tras la configuración inicial se retira la regla temporal de acceso. [Permisos SQL](../deploy/azure/usuario-api.sql)
+
+**Comprobar el servicio una vez publicado (P4).** Azure arranca el paquete identificado por su huella. La API anuncia SQL Server y SignalR. El proceso crea una recepción por HTTPS y vuelve a abrirla para comprobar que recupera el mismo identificador. [Ejecución completa y prueba de persistencia](https://github.com/Gastry/muelle-doce/actions/runs/47141759812/attempts/2)
+
+**Reconocer para quién se preparó la demo (P5).** Al abrir la aplicación, la presentación, el PDF o el README deben verse el nombre de Juan Mauricio Piano Monzó y el de Improving Logistics & Consulting. [Cabecera](../web/src/app.html) · [Portada](../presentacion/index.html) · [PDF](../presentacion/muelle-doce.pdf)
+
+**Recorrer la demo sin acompañamiento (P6).** Desde la portada se pueden enviar dos lecturas, consultar el movimiento guardado y abrir los tres puestos. Las tarjetas llevan a las reglas de negocio, al fallo que encontró un agente y a los resultados de las pruebas automáticas en GitHub. [Guía](../web/src/guide/guide.html) · [Recorrido de aceptación](../qa/Browser/BrowserJourney.cs)
 
 ## Plan y tareas
 
-| Tarea | Rol y referencia | Entrega revisable | Depende de | Criterio |
+GitHub prepara el paquete que ejecutará Azure. Publicarlo y comprobar que funciona en el dominio público son pasos distintos. El último paso contrasta lo que devuelve la aplicación ya desplegada.
+
+| Tarea | Quién lo hace y dónde | Qué hay que hacer | Depende de | Criterio |
 |---|---|---|---|---|
-| PU-01 | Coordinación · [flujo GHCR](../.github/workflows/azure.yml) | Resolver las dos verificaciones por SHA antes de publicar la imagen. | VE-03, VE-04 | P1 |
-| PU-02 | Coordinación · [guía del entorno](../deploy/azure/README.md) | Preparar Container Apps en consumo, con escala de cero a una réplica. | — | P2 |
-| PU-03 | Coordinación · [guía de SQL](../deploy/azure/README.md) | Aprovisionar la base y comprobar la política de agotamiento de cuota. | — | P2 |
-| PU-04 | Coordinación · [identidades](../deploy/azure/README.md) | Limitar la federación de GitHub al entorno de despliegue y el rol a la aplicación. | PU-02 | P2 |
-| PU-05 | Coordinación · [acceso de red](../deploy/azure/README.md#primera-conexión) | Aplicar las reglas de red de la demo cuando el propietario autorice el cambio. | PU-02, PU-03 | P3 |
-| PU-06 | Coordinación · [usuario de la API](../deploy/azure/usuario-api.sql) | Inicializar el usuario contenido y verificar su acceso por identidad administrada. | PU-05 | P3 |
-| PU-07 | Coordinación · [primera conexión](../deploy/azure/README.md#primera-conexión) | Retirar y comprobar la ausencia de la regla temporal de administración. | PU-06 | P3 |
-| PU-08 | Coordinación · [ingreso HTTPS](../deploy/azure/README.md#primera-conexión) | Habilitar el ingreso de la aplicación con destino al puerto 8080. | PU-02, PU-06 | P4 |
-| PU-09 | Coordinación · [despliegue](../.github/workflows/azure.yml) | Desplegar por digest y guardar el resultado de crear y releer una recepción por HTTPS. | PU-01, PU-04, PU-07, PU-08 | P4 |
-| PU-10 | Interfaz · [cabecera](../web/src/app.html) | Firmar la demo con una dedicatoria compartida entre los tres puestos. | PU-09 | P5 |
+| PU-01 | Coordinación · [flujo GHCR](../.github/workflows/azure.yml) | Comprobar que ambas series de pruebas pasaron para el código exacto que se va a publicar. | VE-03, VE-04 | P1 |
+| PU-02 | Coordinación · [guía del entorno](../deploy/azure/README.md) | Configurar Container Apps para ejecutar como máximo una instancia y permitir que se apague cuando no haya actividad. | — | P2 |
+| PU-03 | Coordinación · [guía de SQL](../deploy/azure/README.md) | Crear la base de datos y comprobar qué ocurre cuando se agota la cuota gratuita. | — | P2 |
+| PU-04 | Coordinación · [identidades](../deploy/azure/README.md) | Limitar el acceso de GitHub al entorno de publicación y a la aplicación que debe actualizar. | PU-02 | P2 |
+| PU-05 | Coordinación · [acceso de red](../deploy/azure/README.md#primera-conexión) | Con autorización del propietario, permitir el acceso desde las direcciones de red de la demo. | PU-02, PU-03 | P3 |
+| PU-06 | Coordinación · [usuario de la API](../deploy/azure/usuario-api.sql) | Crear en la base de datos el usuario de la API y comprobar que puede conectarse con su identidad administrada. | PU-05 | P3 |
+| PU-07 | Coordinación · [primera conexión](../deploy/azure/README.md#primera-conexión) | Quitar la excepción de red que permitió configurar la base y comprobar que ya no está activa. | PU-06 | P3 |
+| PU-08 | Coordinación · [ingreso HTTPS](../deploy/azure/README.md#primera-conexión) | Recibir peticiones HTTPS y dirigirlas al puerto 8080 de la aplicación. | PU-02, PU-06 | P4 |
+| PU-09 | Coordinación · [despliegue](../.github/workflows/azure.yml) | Publicar el paquete probado usando su huella e incluir en el informe el resultado de crear y volver a consultar una recepción. | PU-01, PU-04, PU-07, PU-08 | P4 |
+| PU-10 | Interfaz · [cabecera](../web/src/app.html) | Mostrar quién preparó la demo y para qué equipo en la cabecera de los tres puestos. | PU-09 | P5 |
 | PU-11 | Coordinación · [presentación](../presentacion/index.html) | Personalizar la portada y el README, exportar el PDF y comprobar la entrega publicada. | PU-10 | P5 |
-| PU-12 | Interfaz · [guía](../web/src/guide/guide.html) | Explicar operaciones, desarrollo asistido y tecnologías en la web. Conectar el ensayo con la API y su historial. | PU-10, QR-12 | P6 |
-| PU-13 | Aceptación · [navegador](../qa/Browser/BrowserJourney.cs) | Comprobar la entrada, los destinos de las tarjetas, el ensayo y el acceso directo a una recepción. | PU-12 | P6 |
+| PU-12 | Interfaz · [guía](../web/src/guide/guide.html) | Explicar en la web qué puede probar el visitante, cómo se usó la IA y qué hace cada tecnología. Enlazar el experimento con su historial real. | PU-10, QR-12 | P6 |
+| PU-13 | Aceptación · [navegador](../qa/Browser/BrowserJourney.cs) | Abrir la guía en un navegador y recorrer sus tarjetas, el experimento y el enlace directo a la recepción guardada. | PU-12 | P6 |
 
 El enlace compartido conserva el dominio del portfolio. Su API y las notificaciones SignalR se sirven desde Azure Container Apps. [Demo en Azure](https://muelle-doce.gastry.es/) · [Capacidades del despliegue](https://muelle-doce.gastry.es/api/capabilities)
