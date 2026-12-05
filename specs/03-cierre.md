@@ -1,25 +1,22 @@
-# 03 · Cerrar la descarga y dejar constancia de lo que falta
+# 03 · Cierre de la recepción
 
-El camión REC-042 se marcha. En **Supervisión** aún figuran dos cajas pendientes de las doce previstas. ¿Qué debería encontrar la persona del siguiente turno? La recepción cerrada, las dos cajas identificadas como pendientes y el motivo que dejó quien cerró. [Contrato de cierre](../SPEC.md)
+El cierre registra que ha terminado la descarga. Puede haber bultos pendientes. En ese caso debe quedar documentado el motivo. El cierre y su movimiento de historial se guardan en una única transacción. [Contrato de cierre](../SPEC.md)
 
 ## Criterios de aceptación
 
-- **El camión se va con dos cajas pendientes (C1).** Pulsa **Cerrar recepción**. Si dejas el motivo vacío, el servicio avisa de que faltan cajas (HTTP 409) y permite seguir registrándolas. Si escribes «Faltan MD-011 y MD-012» y confirmas, el cierre y la explicación aparecen en el historial. [Justificación obligatoria](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Contract/RecepcionWebTests.cs#L134) · [Cierre parcial](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Contract/RecepcionWebTests.cs#L143)
-- **Ya están las doce cajas (C2).** Se puede cerrar sin escribir una nota. Si el mismo cierre se vuelve a enviar, se mantiene la primera decisión y solo aparece una anotación de cierre. [Entrega completa](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Contract/RecepcionWebTests.cs#L157) · [Cierre repetido](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ReceptionHttpTests.cs#L259)
-- **Llega un mensaje del móvil después del cierre (C3).** Si el móvil vuelve a enviar exactamente los datos de una caja que ya se recibió, obtiene «Duplicado». Si la caja quedó pendiente, el servicio avisa de que la recepción está cerrada (HTTP 409). El total de cajas recibidas sigue donde estaba. [Escaneo posterior al cierre](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ReceptionHttpTests.cs#L270)
+| ID | Condición y operación | Resultado verificable |
+|---|---|---|
+| C1 | Una recepción abierta tiene diez de doce bultos recibidos. Se solicita el cierre sin motivo o con un motivo compuesto por espacios. | HTTP 409. La recepción sigue abierta y el historial conserva sus movimientos. Con un motivo válido, por ejemplo «Faltan MD-011 y MD-012», devuelve HTTP 200. La recepción queda cerrada y el motivo se guarda también en el movimiento `close`. [Justificación obligatoria](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Contract/RecepcionWebTests.cs#L134) · [Cierre parcial](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Contract/RecepcionWebTests.cs#L143) |
+| C2 | Se han recibido los doce bultos. Se solicita el cierre con la nota vacía y después se repite una solicitud de cierre válida. | El primer cierre se acepta sin justificación. La repetición conserva la nota original y hay exactamente un movimiento `close`. [Entrega completa](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Contract/RecepcionWebTests.cs#L157) · [Cierre repetido](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ReceptionHttpTests.cs#L259) |
+| C3 | Tras el cierre se reenvía una lectura ya registrada o se envía la primera lectura de un bulto pendiente. | Una repetición con el mismo estado y nota devuelve `duplicate`. Un alta nueva recibe HTTP 409. En ambos casos se conservan los contadores y el historial. [Escaneo posterior al cierre](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ReceptionHttpTests.cs#L270) |
 
-Si coinciden el último escaneo y el cierre, el servidor guarda cada cambio junto con su línea del historial. Así se puede consultar el orden en que quedaron registrados.
+La nota de cierre admite hasta 160 caracteres tras quitar los espacios exteriores. Una nota que supera el límite devuelve HTTP 400. Si el cierre y un escaneo compiten, el historial debe corresponder al orden en que se confirmaron las operaciones. [Prueba de cierre y escaneo simultáneos](../server/Tests/ReceptionHttpTests.cs)
 
 ## Plan y tareas
 
-<details>
-<summary>Ver las 4 tareas de desarrollo y sus pruebas</summary>
-
-| Tarea | Qué se encarga y dónde se revisa | Tareas previas | Criterio |
-|---|---|---|---|
-| CI-01 | Antes de cerrar por primera vez, mirar si quedan cajas pendientes. En ese caso pedir un motivo y comprobar su longitud. API · [reglas de recepción](../server/Api/Reception.cs). | Ninguna | C1, C2 |
-| CI-02 | Guardar el cierre y la explicación en el historial en la misma operación. API · [guardado en SQL Server](../server/Api/ReceptionStore.cs). | AP-02, CI-01 | C1, C2 |
-| CI-03 | Cuando una recepción ya esté cerrada, reconocer una lectura anteriormente guardada e impedir que se dé de alta una caja pendiente. API · [reglas de recepción](../server/Api/Reception.cs). | LE-02, CI-01 | C3 |
-| CI-04 | Cerrar, volver a abrir el enlace y reenviar el cierre. Comprobar que solo hay un cierre y que sigue figurando la primera explicación. Aceptación · [prueba por HTTP](../qa/Contract/RecepcionWebTests.cs). | CI-02 | C1, C2 |
-
-</details>
+| ID | Cambio | Responsable y código | Requisitos previos | Criterios |
+|---|---|---|---|---|
+| CI-01 | Validar la longitud de la nota y exigir motivo cuando queden bultos pendientes. | API · [reglas de recepción](../server/Api/Reception.cs) | — | C1, C2 |
+| CI-02 | Persistir el primer cierre y su movimiento en la misma transacción. | API · [guardado en SQL Server](../server/Api/ReceptionStore.cs) | AP-02, CI-01 | C1, C2 |
+| CI-03 | Distinguir un duplicado tras el cierre de un alta nueva sobre la recepción cerrada. | API · [reglas de recepción](../server/Api/Reception.cs) | LE-02, CI-01 | C3 |
+| CI-04 | Comprobar por HTTP el cierre total o parcial y la conservación del primer cierre al repetir la solicitud. | Aceptación · [prueba por HTTP](../qa/Contract/RecepcionWebTests.cs) | CI-02 | C1, C2 |

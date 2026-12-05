@@ -1,34 +1,37 @@
-# 05 · Comparar dos planes cuando se retrasa un camión
+# 05 · Simulación de retrasos en la agenda de muelles
 
-A las **09:00**, REC-042 sigue descargando en el muelle A. Necesita **30 minutos más** y detrás esperan otros dos camiones. En **Turno**, abre el simulador y compara qué pasaría si uno de ellos pasara al muelle B. Puedes mirar las dos agendas antes de decidir. [Probar el retraso](https://muelle-doce.gastry.es/?view=turno)
+El planificador calcula dos alternativas sobre la revisión vigente de la agenda. `keep` mantiene los muelles asignados y `balance` permite reasignar citas a un muelle compatible. Cada propuesta incluye el horario resultante, la espera acumulada de las citas y el número de cambios de muelle. La simulación es de solo lectura. La confirmación se especifica por separado. [Agenda de partida y algoritmo](../TURNO.md#agenda-y-algoritmo) · [ficha 06](06-decision.md)
 
 ## Criterios de aceptación
 
-- **Probar sin comprometer el horario (S1).** La agenda empieza con siete citas repartidas entre tres muelles. Su número de versión es 1. Simula media hora y vuelve a abrir el turno sin confirmar ningún plan. Deben seguir las mismas siete citas en sus horas originales, la versión 1 y el historial de decisiones vacío. [Agenda inicial](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Contract/ShiftWebTests.cs#L91) · [Simulación por HTTP](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Contract/ShiftWebTests.cs#L103)
-- **Entender de dónde salen los sesenta minutos (S2).** Si todos se quedan en su muelle, REC-043 empieza a las **09:30** en vez de las 09:00. REC-044 empieza a las **10:15** en vez de las 09:45. Son 30 minutos de espera para cada camión, 60 entre los dos. Si REC-043 descarga en B a las 09:00, REC-044 puede empezar a su hora en A. El segundo plan muestra **un cambio de muelle y cero minutos de espera**. [Ejemplo de 30 minutos](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ShiftPlannerTests.cs#L10)
-- **Descargar en un muelle adecuado (S3).** Se puede simular un retraso de 15, 30, 45 o 60 minutos. Cada camión necesita su tiempo de descarga completo y las cargas de frío siguen en C. Un camión puede empezar justo cuando sale el anterior. A igualdad de hora se conserva el muelle asignado si está disponible. [Duración y tipo de carga](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ShiftPlannerTests.cs#L28) · [Dos citas seguidas y dos muelles disponibles](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ShiftPlannerTests.cs#L51)
-- **Respetar la hora límite (S4).** REC-042 puede terminar a las 13:00. Si ya llega a esa hora y se piden quince minutos más, el servicio rechaza el cambio (HTTP 409) y la agenda mantiene su versión. [Límite acumulado](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Contract/ShiftWebTests.cs#L168)
+**S1. Simulación sin escritura.** Sobre la agenda inicial de siete citas en tres muelles, una simulación de 30 minutos devuelve dos alternativas con la revisión 1. Una nueva consulta mantiene los horarios originales, la misma revisión y el historial vacío. [Agenda inicial](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Contract/ShiftWebTests.cs#L91) · [Simulación por HTTP](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Contract/ShiftWebTests.cs#L103)
 
-El planificador en C# busca los huecos en la agenda que esté vigente. Para saber cómo se calcula cada alternativa, consulta la [Agenda de partida y algoritmo](../TURNO.md#agenda-y-algoritmo). Para ver qué ocurre al guardar, sigue con la [ficha 06](06-decision.md).
+**S2. Resultado de referencia.** Para la agenda inicial y un retraso de REC-042 de 30 minutos, los resultados deben ser los siguientes. La espera es la suma del retraso de inicio de cada cita respecto a su horario vigente. [Ejemplo de 30 minutos](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ShiftPlannerTests.cs#L10)
+
+| Estrategia | Inicio de REC-043 | Inicio de REC-044 | Espera total | Cambios de muelle |
+|---|---|---|---:|---:|
+| `keep` | 09:30, muelle A | 10:15, muelle A | 60 min (30 + 30) | 0 |
+| `balance` | 09:00, muelle B | 09:45, muelle A | 0 min | 1 |
+
+**S3. Restricciones del horario.** Se admiten retrasos de 15, 30, 45 y 60 minutos. Cada cita conserva su duración y su tipo de carga. Dos descargas del mismo muelle no pueden solaparse. La siguiente cita puede comenzar a la hora exacta en que finaliza la anterior. A igualdad de hora se prefiere el muelle vigente y después se desempata por código de muelle. A y B admiten carga ambiente. C admite frío. [Duración y tipo de carga](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ShiftPlannerTests.cs#L28) · [Dos citas seguidas y dos muelles disponibles](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ShiftPlannerTests.cs#L51)
+
+**S4. Límite acumulado.** REC-042 puede terminar a las 13:00, 300 minutos después del inicio del turno. Una ampliación que exceda ese límite devuelve HTTP 409 y conserva la revisión y el horario persistidos. [Límite acumulado](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Contract/ShiftWebTests.cs#L168)
 
 ## Plan y tareas
 
-<details>
-<summary>Ver las 7 tareas de desarrollo y sus pruebas</summary>
+| ID | Cambio | Responsable y código | Requisitos previos | Criterios |
+|---|---|---|---|---|
+| SI-01 | Definir las siete citas, las capacidades de los tres muelles y la revisión inicial. | API · [planificador](../server/Api/Shift/ShiftPlanner.cs) | — | S1 |
+| SI-02 | Calcular el primer hueco disponible en el muelle asignado para `keep`. | API · [planificador](../server/Api/Shift/ShiftPlanner.cs) | SI-01 | S2, S3 |
+| SI-03 | Evaluar muelles compatibles y resolver empates de forma determinista para `balance`. | API · [planificador](../server/Api/Shift/ShiftPlanner.cs) | SI-02 | S2, S3 |
+| SI-04 | Calcular espera y reasignaciones respecto a la agenda vigente. | API · [planificador](../server/Api/Shift/ShiftPlanner.cs) | SI-03 | S2 |
+| SI-05 | Validar el retraso solicitado y el límite acumulado de REC-042. | API · [planificador](../server/Api/Shift/ShiftPlanner.cs) | SI-01 | S3, S4 |
+| SI-06 | Exponer ambas propuestas y la revisión de origen sin escribir en la agenda. | API · [consulta de las dos alternativas](../server/Api/Shift/ShiftEndpoints.cs) | AP-04, SI-04, SI-05 | S1 |
+| SI-07 | Representar el horario, la espera y las reasignaciones de cada alternativa. | Interfaz · [agenda Angular](../web/src/shift/shift.html) | SI-06 | S1, S2 |
 
-| Tarea | Qué se encarga y dónde se revisa | Tareas previas | Criterio |
-|---|---|---|---|
-| SI-01 | Cargar las siete citas, sus horas y sus muelles. Asignar el número 1 a esa agenda inicial. API · [planificador](../server/Api/Shift/ShiftPlanner.cs). | Ninguna | S1 |
-| SI-02 | Si se elige mantener los muelles, buscar para cada camión el primer hueco disponible en el suyo. API · [planificador](../server/Api/Shift/ShiftPlanner.cs). | SI-01 | S2, S3 |
-| SI-03 | Si se elige equilibrar, comparar las horas disponibles en los muelles compatibles y aplicar el mismo desempate cada vez. API · [planificador](../server/Api/Shift/ShiftPlanner.cs). | SI-02 | S2, S3 |
-| SI-04 | Comparar el horario propuesto con el actual. Sumar los minutos de espera de los camiones y contar cuántos cambian de muelle. API · [planificador](../server/Api/Shift/ShiftPlanner.cs). | SI-03 | S2 |
-| SI-05 | Validar los minutos de retraso y la hora a la que terminaría la descarga de REC-042. API · [planificador](../server/Api/Shift/ShiftPlanner.cs). | SI-01 | S3, S4 |
-| SI-06 | Devolver las dos alternativas con el número de la agenda usada para calcularlas. Mantener el horario actual hasta que se confirme una decisión. API · [consulta de las dos alternativas](../server/Api/Shift/ShiftEndpoints.cs). | AP-04, SI-04, SI-05 | S1 |
-| SI-07 | Mostrar los horarios propuestos, la espera total y cuántos camiones tendrían que cambiar de muelle. Interfaz · [agenda Angular](../web/src/shift/shift.html). | SI-06 | S1, S2 |
+## Prueba de referencia
 
-</details>
-
-**Ejecutar el ejemplo.** Desde la carpeta principal del proyecto, con el SDK .NET 10 instalado, este comando prueba el cálculo de las 09:00. Puede ejecutarse sin base de datos.
+Prueba de dominio para S2 con el SDK .NET 10. Se ejecuta desde la raíz y no requiere SQL Server.
 
 ```sh
 dotnet test server/Tests --filter FullyQualifiedName~ThirtyMinutesExposeTheOperationalTradeoff

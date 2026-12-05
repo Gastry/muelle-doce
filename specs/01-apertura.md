@@ -1,29 +1,24 @@
-# 01 · Abrir una recepción y saber qué cajas han llegado
+# 01 · Apertura y aislamiento de recepciones
 
-En **Supervisión** se ve qué mercancía ha llegado en el camión REC-042. El **manifiesto** es su lista de doce cajas previstas. Para poder empezar a probar enseguida, la demo ya trae diez registradas, de MD-001 a MD-010. MD-011 y MD-012 siguen pendientes. [Contrato de recepción](../SPEC.md)
+La apertura de REC-042 crea una sesión independiente con su manifiesto de doce bultos. El estado inicial y su historial se guardan en la misma transacción. La referencia de entrega puede repetirse entre sesiones. El identificador de sesión determina a qué recepción pertenece cada movimiento. [Contrato de recepción](../SPEC.md)
 
 ## Criterios de aceptación
 
-- **Abrir y volver más tarde (A1).** Al crear una recepción se obtiene un enlace propio. Al volver a abrirlo aparecen las mismas doce cajas, ordenadas por código. La respuesta técnica que confirma la creación es HTTP 201. [Prueba del enlace de la recepción](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ReceptionHttpTests.cs#L14) · [Manifiesto inicial](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Contract/RecepcionWebTests.cs#L11)
-- **Averiguar cuándo llegó una caja (A2).** Elige una de las diez recibidas y busca su código en **Historial de recepción**. La hora debe coincidir con la de su ficha. Al empezar hay **once anotaciones**. Una indica cuándo se abrió la recepción y las otras diez indican cuándo se recibió cada caja. La prueba compara las horas en UTC, una referencia horaria común a los dispositivos. [Correspondencia entre bulto y lectura](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ReceptionHttpTests.cs#L98)
-- **Probar la demo por separado (A3).** Dos visitantes pueden crear recepciones distintas y registrar MD-011 en las dos. Cada uno debe ver la lectura en la recepción que abrió. Para que el móvil y el ordenador trabajen *juntos*, deben abrir el enlace de la misma recepción. [Aislamiento en SQL Server](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ReceptionHttpTests.cs#L65)
+| ID | Operación | Resultado verificable |
+|---|---|---|
+| A1 | Crear una recepción y consultar la dirección de la cabecera `Location`. | La creación devuelve HTTP 201. La consulta recupera la misma sesión, abierta, con doce bultos ordenados por código. MD-001 a MD-010 están recibidos en buen estado. MD-011 y MD-012 están pendientes y carecen de hora de lectura. [Prueba del enlace de la recepción](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ReceptionHttpTests.cs#L14) · [Manifiesto inicial](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Contract/RecepcionWebTests.cs#L11) |
+| A2 | Consultar el historial inicial y cruzarlo con el manifiesto por código. | Hay un movimiento `opened` y diez movimientos `scan`. Cada bulto recibido tiene exactamente una lectura con su código y su fecha en UTC. Los pendientes carecen de lectura. [Correspondencia entre bulto y lectura](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ReceptionHttpTests.cs#L98) |
+| A3 | Crear dos sesiones concurrentes y registrar MD-011 en ambas. | Los identificadores son distintos. Cada consulta devuelve exclusivamente los bultos, notas y movimientos de la sesión solicitada. [Aislamiento en SQL Server](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ReceptionHttpTests.cs#L65) |
 
-**El fallo que reveló el historial.** En la primera versión con SQL Server, el contador decía diez y el historial solo mostraba la apertura. Si alguien preguntaba cuándo había llegado MD-001, faltaba la anotación. GitHub ejecuta la misma prueba con el código antiguo y el corregido. En el primero encuentra cero lecturas. En el segundo encuentra las diez con sus horas. [Primera implementación](https://github.com/Gastry/muelle-doce/commit/5100fce) · [Corrección](https://github.com/Gastry/muelle-doce/commit/21dd1e0) · [Ejecutar la comparación entre versiones](../tools/replay_history.py)
-
-El servidor guarda las cajas y sus primeras lecturas juntas. Una vez abierta la recepción, ya se puede probar qué pasa con la siguiente caja. [ficha 02](02-lecturas.md)
+**Regresión de A2.** La primera implementación SQL inicializaba diez bultos como recibidos, pero solo persistía el movimiento de apertura. El arnés histórico ejecuta la misma aserción contra ambas versiones. En la original encuentra cero lecturas y en la corregida encuentra diez. [Primera implementación](https://github.com/Gastry/muelle-doce/commit/5100fce) · [Corrección](https://github.com/Gastry/muelle-doce/commit/21dd1e0) · [Ejecutar la comparación entre versiones](../tools/replay_history.py)
 
 ## Plan y tareas
 
-<details>
-<summary>Ver las 6 tareas de desarrollo y sus pruebas</summary>
-
-| Tarea | Qué se encarga y dónde se revisa | Tareas previas | Criterio |
-|---|---|---|---|
-| AP-01 | Distinguir las cajas por su código y la recepción a la que pertenecen. Dos visitantes pueden tener cada uno su MD-011. API · [tablas de recepciones y cajas](../server/Api/Sql/001_Recepciones.sql). | Ninguna | A1, A3 |
-| AP-02 | Crear las doce cajas de ejemplo y dejar como pendientes las dos últimas. API · [guardado en SQL Server](../server/Api/ReceptionStore.cs). | AP-01 | A1 |
-| AP-03 | Anotar la llegada de cada una de las diez primeras cajas con la misma hora que aparece en su ficha. API · [guardado en SQL Server](../server/Api/ReceptionStore.cs). | AP-02 | A2 |
-| AP-04 | Entregar un enlace que vuelva a abrir esa recepción. API · [operaciones de la API](../server/Api/Program.cs). | AP-02 | A1 |
-| AP-05 | Abrir el enlace y comprobar que el historial y la ficha de cada caja muestran el mismo código y la misma hora. Aceptación · [prueba por HTTP](../qa/Contract/RecepcionWebTests.cs). | AP-03, AP-04 | A2 |
-| AP-06 | Abrir varias recepciones a la vez. Comprobar en SQL Server que cada una conserva únicamente sus propias lecturas. API · [prueba con SQL Server](../server/Tests/ReceptionHttpTests.cs). | AP-04, LE-03 | A3 |
-
-</details>
+| ID | Cambio | Responsable y código | Requisitos previos | Criterios |
+|---|---|---|---|---|
+| AP-01 | Identificar cada bulto mediante la clave compuesta de sesión y código. | API · [tablas de recepciones y cajas](../server/Api/Sql/001_Recepciones.sql) | — | A1, A3 |
+| AP-02 | Inicializar el manifiesto de doce bultos con diez recibidos y dos pendientes. | API · [guardado en SQL Server](../server/Api/ReceptionStore.cs) | AP-01 | A1 |
+| AP-03 | Insertar una lectura por bulto recibido usando la fecha persistida en el manifiesto. | API · [guardado en SQL Server](../server/Api/ReceptionStore.cs) | AP-02 | A2 |
+| AP-04 | Devolver HTTP 201 y la dirección de consulta en la cabecera `Location`. | API · [operaciones de la API](../server/Api/Program.cs) | AP-02 | A1 |
+| AP-05 | Contrastar por HTTP los códigos y fechas del manifiesto con los del historial. | Aceptación · [prueba por HTTP](../qa/Contract/RecepcionWebTests.cs) | AP-03, AP-04 | A2 |
+| AP-06 | Cubrir la apertura y el escaneo concurrentes de sesiones independientes en SQL Server. | API · [prueba con SQL Server](../server/Tests/ReceptionHttpTests.cs) | AP-04, LE-03 | A3 |
