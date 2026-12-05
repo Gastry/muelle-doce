@@ -1,52 +1,54 @@
 # Muelle Doce · centro de operaciones
 
-Un camión sigue descargando cuando llega la hora del siguiente. El supervisor puede probar si compensa mover una cita a otro muelle, ver cuánto tiempo se ahorraría y dejar escrito por qué elige ese plan. Cada [recepción](SPEC.md) tiene su propia agenda. REC-042 es el camión cuya mercancía se puede escanear. Las otras seis referencias son citas del mismo turno. [Ejemplo de media hora de retraso](specs/05-simulacion.md)
+A las 09:00 hay un camión que aún está descargando y otro que tiene cita en ese mismo muelle. En el puesto **Turno**, el supervisor puede comparar dos planes, elegir uno y dejar explicado por qué. Cada sesión tiene una agenda propia. Para que dos supervisores vean el mismo horario, deben compartir el enlace o el QR de ese turno. REC-042 es el camión cuya mercancía se puede escanear en la pantalla de [recepción](SPEC.md). Las otras seis referencias son citas de la agenda. [Ejemplo de media hora de retraso](specs/05-simulacion.md)
 
 ## Agenda y algoritmo
 
-El turno empieza en el minuto 0, a las 08:00, con la revisión 1 y el historial de decisiones vacío. Los tiempos se expresan en minutos desde esa hora.
+El turno empieza a las **08:00**. La primera agenda es la **revisión 1** y todavía nadie ha tomado una decisión. En la API, las horas se cuentan en minutos desde las 08:00.
 
-| Cita | Muelle | Inicio–fin | Carga | Estado |
-|---|---|---|---|---|
-| REC-042 | A | 0–60 | Ambiente | Descargando |
-| REC-043 | A | 60–105 | Ambiente | Prevista |
-| REC-044 | A | 105–135 | Ambiente | Prevista |
-| REC-045 | B | 0–60 | Ambiente | Descargando |
-| REC-046 | B | 120–165 | Ambiente | Prevista |
-| REC-047 | C | 0–60 | Frío | Descargando |
-| REC-048 | C | 75–120 | Frío | Prevista |
+| Cita | Muelle | Horario | Minutos desde las 08:00 | Carga | Al empezar |
+|---|---|---|---|---|---|
+| REC-042 | A | 08:00–09:00 | 0–60 | Ambiente | Descargando |
+| REC-043 | A | 09:00–09:45 | 60–105 | Ambiente | Prevista |
+| REC-044 | A | 09:45–10:15 | 105–135 | Ambiente | Prevista |
+| REC-045 | B | 08:00–09:00 | 0–60 | Ambiente | Descargando |
+| REC-046 | B | 10:00–10:45 | 120–165 | Ambiente | Prevista |
+| REC-047 | C | 08:00–09:00 | 0–60 | Frío | Descargando |
+| REC-048 | C | 09:15–10:00 | 75–120 | Frío | Prevista |
 
-Una ampliación de **15, 30, 45 o 60 minutos** prolonga REC-042. El fin acumulado puede llegar al minuto 300 (13:00). Las citas previstas en su muelle se procesan por inicio y referencia. Cada una conserva su duración y busca el primer hueco desde su inicio vigente. Los intervalos son semiabiertos y dos citas pueden tocarse en su frontera. Las citas de los demás muelles permanecen fijas.
+**La prueba de media hora.** Si REC-042 termina a las 09:30 y todos conservan sus muelles, REC-043 empieza a las 09:30 y REC-044 a las 10:15. Cada uno espera media hora más de lo previsto. Si REC-043 pasa a B a las 09:00, termina allí a las 09:45, antes de la siguiente cita de B. REC-044 vuelve a caber en A a su hora. La espera total pasa de 60 minutos a cero con un solo cambio de muelle.
 
-- `keep` conserva el muelle de cada cita.
-- `balance` elige el inicio más temprano en un muelle compatible. En empate se prefiere el muelle vigente y después el código de muelle. A y B admiten carga ambiente, C admite frío.
-- `waitMinutes` suma los desplazamientos de inicio respecto a la agenda vigente. `moved` cuenta cambios de muelle. Una reasignación que conserva la hora añade cero minutos de espera. El [planificador C#](server/Api/Shift/ShiftPlanner.cs) aplica esta heurística determinista.
+**Cómo calcula las alternativas el servidor.** Se puede alargar REC-042 en 15, 30, 45 o 60 minutos cada vez, hasta las 13:00 (minuto 300). Para recolocar las citas previstas en su muelle, se empieza por la de inicio más temprano. A igual hora se ordenan por referencia. Cada camión conserva su duración y busca hueco a partir de su hora vigente. Puede entrar justo cuando sale el anterior. Las citas de los demás muelles conservan su horario.
 
-## Operaciones HTTP
-
-| Método y recurso | Entrada | Respuesta correcta |
-|---|---|---|
-| `GET /api/sessions/{id}/shift` | Sesión existente | `200` con `revision`, `loads`, `history` y ETag fuerte, por ejemplo `"1"`. |
-| `POST /api/sessions/{id}/shift/preview` | `{"delay":30}` | `200` con `revision`, `delay`, los dos `plans` y el ETag de la revisión usada. La vista previa deja intactas la agenda y su historia. |
-| `POST /api/sessions/{id}/shift/decisions` | `If-Match: "1"` y, por ejemplo, `{"delay":30,"strategy":"balance","reason":"Hay un hueco en B"}` | `200` con la nueva instantánea y su ETag. La operación recalcula el plan a partir de la agenda guardada y registra la decisión en la misma transacción. |
-
-Cada carga tiene `ref`, `dock`, `start`, `end`, `kind` (`ambient` o `cold`) y `status` (`unloading` o `planned`). Las cargas se ordenan por referencia. Cada alternativa incluye `strategy`, `waitMinutes`, `moved` y `loads`. El historial se devuelve de más reciente a más antiguo. Cada decisión registra `revision`, `at`, `delay`, `strategy`, `reason`, `waitMinutes` y `moved`.
-
-Los errores del turno usan `application/problem+json` con `status`, `title` y `detail`. ASP.NET Core añade `traceId`. La operación se rechaza sin consumir una revisión en estos casos.
-
-| Estado | Motivo |
-|---|---|
-| `400` | Datos inválidos. El motivo de confirmación debe tener de 3 a 160 caracteres tras quitar espacios exteriores. |
-| `404` | Sesión inexistente. |
-| `409` | La ampliación situaría el fin de REC-042 después del minuto 300. |
-| `412` | `If-Match` contiene una revisión antigua o un valor distinto del único ETag fuerte emitido, incluidos un comodín o un ETag débil. |
-| `428` | Falta la cabecera `If-Match` en la confirmación. |
+- **Mantener los muelles (`keep`).** Cada camión espera al primer hueco suficiente en su muelle actual.
+- **Equilibrar la carga (`balance`).** Se elige el muelle compatible en el que antes pueda empezar. A y B admiten carga ambiente y C admite frío. Si varios ofrecen la misma hora, se conserva el muelle actual cuando es posible. Si persiste el empate, se elige por código de muelle.
+- **Comparar el resultado.** `waitMinutes` suma los minutos que se aplaza el inicio de cada cita respecto a la agenda vigente. `moved` cuenta cuántas citas cambian de muelle. Cambiar una cita de muelle manteniendo su hora suma un traslado y cero minutos de espera. [planificador C#](server/Api/Shift/ShiftPlanner.cs)
 
 ## Criterios de aceptación
 
-Las fichas de [simulación](specs/05-simulacion.md) y [confirmación de decisiones](specs/06-decision.md) enlazan cada escenario con su prueba y el alcance de la entrega.
+1. **Simular antes de decidir.** Sobre la primera agenda, añadir 30 minutos y mantener el reparto da 60 minutos de espera y ningún cambio de muelle. Equilibrar mueve REC-043 a B a las 09:00, deja la espera en cero y mantiene las citas de frío. La vista previa se puede comparar con la agenda vigente antes de guardar. [simulación](specs/05-simulacion.md)
+2. **Evitar que se pierda una decisión.** Dos supervisores simulan con la misma versión. Cuando ambos confirman, solo una decisión se guarda (HTTP 200). El segundo ve que los horarios han cambiado (HTTP 412). Debe conservar su motivo y su propuesta para poder revisarlos y volver a simular antes de confirmar. El historial sigue ahí al recargar. La ficha de decisiones indica qué detalle de ese borrador sigue pendiente de prueba. [confirmación de decisiones](specs/06-decision.md)
+3. **Revisar el turno y llevarse el historial.** En ordenador y tablet se pueden alternar la agenda vigente y la propuesta, inspeccionar una cita y confirmar con el teclado. El archivo `muelle-doce-decisiones-r{revision}.csv` muestra primero la decisión más reciente. Sus siete columnas son revisión, fecha UTC, decisión, retraso, espera, cambios de muelle y motivo. Usa UTF-8 con la marca BOM y separa los campos con punto y coma. Las comillas y los separadores que alguien escriba en el motivo se conservan dentro de su celda. Un motivo que empiece como una fórmula se exporta como texto.
+4. **Obtener el mismo cálculo en los distintos entornos.** En Docker y Azure se ejecuta el planificador C#. La agenda se guarda en SQL Server y Azure SQL Database, respectivamente. El adaptador de Cloudflare que puede ejecutarse en local consulta un catálogo calculado por el mismo motor y guarda las decisiones de cada sesión en SQLite. El compilador recorre los planes para comprobar duraciones, citas fijas, compatibilidad del muelle, ausencia de solapes y cifras de espera y traslados. Las pruebas externas admiten ambos destinos. [aceptación independiente](qa/README.md) · [compilador de escenarios](deploy/ScenarioCompiler/Program.cs)
 
-1. Sobre la primera agenda, añadir 30 minutos con `keep` genera 60 minutos de espera y 0 reasignaciones. Con `balance`, REC-043 pasa a B a las 09:00 y la espera es 0. Las citas de frío conservan su posición.
-2. Dos supervisores pueden compartir el enlace o QR del turno y simular desde la misma revisión. Al confirmar dos decisiones válidas contra ese ETag, una petición da `200` y la otra `412`. El segundo puesto conserva el motivo y la propuesta, puede volver a simular y confirmar con la nueva revisión. El historial persiste al recargar.
-3. El turno permite alternar agenda vigente y simulada, inspeccionar una cita y confirmar con teclado desde escritorio o tablet. El CSV del historial se llama `muelle-doce-decisiones-r{revision}.csv`. Usa UTF-8 con BOM, punto y coma, filas en orden de revisión descendente y siete columnas: revisión, fecha UTC, decisión, retraso, espera, cambios de muelle y motivo. Conserva comillas y separadores dentro del campo y exporta los motivos con prefijo de fórmula como texto.
-4. Docker y Azure ejecutan el planificador en C# y persisten la agenda en SQL Server o Azure SQL Database, respectivamente. El adaptador local para Cloudflare usa el catálogo generado por ese mismo motor y conserva decisiones en SQLite por sesión. La [aceptación independiente](qa/README.md) se puede ejecutar contra ambos destinos. El [compilador de escenarios](deploy/ScenarioCompiler/Program.cs) verifica duraciones, citas fijas, compatibilidad, solapes y métricas en cada transición.
+## Operaciones HTTP
+
+Cuando el navegador consulta la agenda, el servidor le entrega su número de revisión y una marca de versión llamada **ETag**. Al confirmar una propuesta, el navegador devuelve esa marca en la cabecera **If-Match**. Así el servidor puede comprobar que el supervisor vio la agenda sobre la que está decidiendo.
+
+| Método y recurso | Qué se envía | Qué devuelve la API |
+|---|---|---|
+| `GET /api/sessions/{id}/shift` | El identificador de la sesión | `200` con la versión (`revision`), las citas (`loads`), las decisiones (`history`) y el ETag fuerte, por ejemplo `"1"`. |
+| `POST /api/sessions/{id}/shift/preview` | Por ejemplo, `{"delay":30}` | `200` con `revision`, `delay`, las dos propuestas en `plans` y el ETag usado. La agenda y el historial siguen como estaban. |
+| `POST /api/sessions/{id}/shift/decisions` | `If-Match: "1"` y, por ejemplo, `{"delay":30,"strategy":"balance","reason":"Hay un hueco en B"}` | `200` con la agenda actualizada y su ETag. El servidor recalcula la propuesta y guarda los horarios y el motivo en una sola operación. |
+
+Las citas se devuelven por referencia (`ref`). Cada una indica muelle (`dock`), inicio y fin (`start`, `end`), carga (`kind`, `ambient` o `cold`) y estado (`status`, `unloading` o `planned`). Cada propuesta incluye `strategy`, `waitMinutes`, `moved` y `loads`. En el historial, de más reciente a más antigua, cada decisión indica su revisión (`revision`), hora (`at`), retraso (`delay`), plan elegido (`strategy`), motivo (`reason`), espera (`waitMinutes`) y cambios de muelle (`moved`).
+
+**Si se rechaza una operación**, la agenda conserva su versión. La API da el código, título y explicación del error en `status`, `title` y `detail`, con el formato `application/problem+json`. ASP.NET Core añade `traceId` para poder localizar la petición.
+
+| Código | Qué ha pasado |
+|---|---|
+| `400` | Hay un dato inválido. Por ejemplo, el motivo debe tener entre 3 y 160 caracteres después de quitar los espacios de los extremos. |
+| `404` | La sesión solicitada no existe. |
+| `409` | El retraso propuesto haría que REC-042 terminara después de las 13:00. |
+| `412` | La marca enviada en `If-Match` no coincide exactamente con la vigente. Puede ser una versión antigua, un comodín o un ETag débil. Se exige el único ETag fuerte que emitió el servidor. |
+| `428` | Se intentó confirmar sin enviar la cabecera `If-Match`. |

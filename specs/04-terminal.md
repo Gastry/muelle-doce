@@ -1,50 +1,49 @@
 # 04 · Escanear una caja con el móvil y verla llegar en el ordenador
 
-En el plano de carga del ordenador, abre **QR de los bultos**. Junto a MD-011 pulsa **Enlazar terminal móvil**. Lee ese QR con la cámara normal del teléfono para abrir el terminal de esta recepción. En el ordenador vuelve a la etiqueta MD-011. Ahora sí, apunta el terminal a la etiqueta de la caja y confirma el registro. [Abrir Supervisión](https://muelle-doce.gastry.es/?view=supervision)
+Un operario tiene el móvil en el muelle y otra persona sigue la descarga desde el ordenador. Para probar los dos puestos juntos hacen falta **dos QR distintos**. Uno abre el terminal en la recepción del ordenador. El otro es la etiqueta de una caja.
 
-[Contrato de los puestos](../SPEC.md#criterios-de-aceptación)
+1. En el **ordenador**, abre **Supervisión** y pulsa **QR de los bultos** en el dibujo del palé. Elige la etiqueta pendiente **MD-011**. También puedes pulsar **Ver QR** en la fila de esa caja. [Abrir Supervisión](https://muelle-doce.gastry.es/?view=supervision)
+2. Junto a la etiqueta, pulsa **Enlazar terminal móvil**. Con la cámara normal del **teléfono**, lee el QR de acceso. Abre el enlace y da permiso al navegador para usar la cámara.
+3. En el **ordenador**, pulsa **Volver a la etiqueta**. En el **teléfono**, apunta el lector de la web a MD-011. El código aparece en el formulario. Comprueba el estado y pulsa **Registrar bulto**. En el ordenador verás **11 de 12**. [Contrato de los puestos](../SPEC.md#criterios-de-aceptación)
 
 ## Criterios de aceptación
 
-**Encontrar una caja (Q1).** En Supervisión se puede consultar el detalle de MD-001 y filtrar la lista por estado. Al mostrar solo las pendientes de una recepción nueva deben aparecer dos filas. [Manifiesto en el navegador](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Browser/BrowserJourney.cs#L90)
-
-**Distinguir los dos códigos QR (Q2).** El primero abre el terminal en el mismo sitio web y en la misma recepción que el ordenador. El segundo identifica la caja. Al leer la etiqueta de MD-011 debe obtenerse exactamente ese código. [Decodificación de los QR renderizados](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Browser/BrowserJourney.cs#L108)
-
-**Registrar desde el teléfono (Q3).** Al confirmar la lectura de MD-011, el ordenador pasa de diez cajas a once. Si se confirma otra vez, el terminal avisa del duplicado. La prueba lee la etiqueta con una cámara virtual en Chromium y también comprueba en WebKit que escribir el código desde una tablet permite registrar la caja. [Recorrido con cámara](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Browser/BrowserJourney.cs#L138) · [Entrada manual en tablet](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Browser/BrowserJourney.cs#L258)
-
-**Ver el resultado desde el otro puesto (Q4).** Cuando la API en .NET termina de guardar el cambio, avisa a los puestos de esa recepción mediante SignalR (`changed`). El ordenador consulta los datos y ya puede mostrar la caja recibida. También consulta periódicamente para recoger cambios. [Notificación tras el commit](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ReceptionHttpTests.cs#L299) · [Cliente Angular](../web/src/session.ts)
-
-**Reconocer una lectura sin apartar la vista de la caja (Q5).** Cuando el dispositivo lo permite, al leer el QR se percibe una señal breve. Al guardar se distingue el alta por una señal más larga y el duplicado por dos breves. Si se declara un daño sin nota, el terminal muestra el error y omite la señal de alta. [Recorrido del terminal](../qa/Browser/BrowserJourney.cs)
-
-**Probarlo con un solo dispositivo (Q6).** Las etiquetas se pueden abrir desde Supervisión, desde el diálogo de enlace o desde el terminal. En una recepción nueva, MD-011 sirve para probar un alta y MD-001 un duplicado. También se puede elegir cualquier otra caja. Al usar un ejemplo en el teléfono, el cursor vuelve al campo de código y el contador sigue en diez hasta confirmar. [Recorrido de emparejamiento y terminal](../qa/Browser/BrowserJourney.cs)
-
-**Cambiar de puesto con el teclado (Q7).** Turno, Supervisión y Terminal aparecen dentro del mismo marco. Se distingue qué puesto está abierto y qué botón tiene el foco del teclado. El marco sigue visible cuando el navegador reduce las animaciones. [Navegación entre puestos](../qa/Browser/BrowserJourney.cs)
-
-**Volver a la caja después de enlazar el móvil (Q8).** La etiqueta del manifiesto, la de la portada y la de la presentación permiten enlazar el teléfono. El lector solicita permiso para la cámara. Si se deniega, se puede reintentar o escribir el código. Al cerrar el diálogo del ordenador reaparece la caja elegida. El inventario cambia al confirmar. [Recorrido de navegador](../qa/Browser/BrowserJourney.cs)
-
-**Escanear varias cajas seguidas (Q9).** El plano muestra primero las cajas que están pendientes al abrir la galería. Al confirmar una lectura desde el móvil, su etiqueta cambia de estado y conserva su sitio para que se pueda escanear la siguiente. Cada fila del manifiesto también permite abrir un solo QR. [Recorrido en dos navegadores](../qa/Browser/BrowserJourney.cs)
+| Qué puede hacer la persona | Qué debería ver |
+|---|---|
+| Buscar una caja (Q1) | En Supervisión puede abrir la ficha de MD-001. Si elige **Pendientes** al empezar, solo aparecen MD-011 y MD-012. [Manifiesto en el navegador](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Browser/BrowserJourney.cs#L90) |
+| Distinguir los QR (Q2) | El de acceso abre el mismo sitio y la misma recepción en el teléfono. El de la caja contiene su código, por ejemplo `MD-011`. [Prueba que lee ambos QR](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Browser/BrowserJourney.cs#L108) |
+| Confirmar desde el terminal (Q3) | Escanear MD-011 o escribir su código permite registrarla. Al confirmar, el total sube de diez a once. Si repite el registro, el móvil muestra «Duplicado». Las pruebas usan la cámara simulada de Chromium y el teclado en WebKit a tamaño de tablet. [Recorrido con cámara](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Browser/BrowserJourney.cs#L138) · [Entrada manual en tablet](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/qa/Browser/BrowserJourney.cs#L258) |
+| Seguir la descarga en el ordenador (Q4) | Cuando el servidor termina de guardar, SignalR envía el aviso `changed` a los puestos de esa recepción. El ordenador vuelve a pedir la lista para mostrar el total actualizado. También la consulta periódicamente. [Aviso después de guardar en SQL Server](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c4b664e/server/Tests/ReceptionHttpTests.cs#L299) · [Cliente Angular](../web/src/session.ts) |
+| Saber si el lector ha reconocido la etiqueta (Q5) | Un pitido y una vibración breves indican que se ha leído el código. **Al confirmar**, una señal más larga indica alta, y dos cortas, duplicado. Si falta la nota de un daño, aparece el error. El sonido y la vibración dependen del dispositivo y sus permisos. [Recorrido del terminal](../qa/Browser/BrowserJourney.cs) |
+| Probar con un solo teléfono (Q6) | En **Probar con una etiqueta de ejemplo**, MD-011 sirve para registrar una caja nueva y MD-001 para repetir una ya recibida. También se puede elegir otra caja. El código elegido queda en el formulario, listo para confirmar. En el ordenador se llega a las etiquetas desde Supervisión y desde el diálogo de enlace. [Recorrido de emparejamiento y terminal](../qa/Browser/BrowserJourney.cs) |
+| Cambiar de puesto con teclado (Q7) | Un marco agrupa **Turno**, **Supervisión** y **Terminal**. Se distingue qué puesto está abierto y cuál se seleccionaría con el teclado. El marco sigue visible si se reducen las animaciones. [Navegación entre puestos](../qa/Browser/BrowserJourney.cs) |
+| Recuperar la etiqueta tras enlazar el móvil (Q8) | El enlace junto a una etiqueta del manifiesto, de la portada o de la presentación pide permiso para usar la cámara en el móvil. Si se deniega, se puede reintentar o escribir el código. Al cerrar el diálogo del ordenador reaparece la misma etiqueta. [Recorrido de navegador](../qa/Browser/BrowserJourney.cs) |
+| Escanear una caja tras otra (Q9) | La galería abre con las pendientes primero. Mientras está abierta, una etiqueta recién confirmada cambia de estado y conserva su sitio. Así se puede pasar a la siguiente. [Recorrido en dos navegadores](../qa/Browser/BrowserJourney.cs) |
 
 ## Plan y tareas
 
-El móvil y el ordenador comparten el identificador de la recepción. Leer una etiqueta rellena el formulario del móvil. La persona revisa el estado y la nota antes de confirmar. La prueba automática usa la imagen del QR que aparece en el ordenador.
+<details>
+<summary>Ver las 18 tareas de desarrollo y sus pruebas</summary>
 
-| Tarea | Quién lo hace y dónde | Qué hay que hacer | Depende de | Criterio |
-|---|---|---|---|---|
-| QR-01 | Interfaz · [supervisión](../web/src/app.html) | Mostrar las cajas que cumplen el filtro y abrir el detalle de la elegida. | AP-04 | Q1 |
-| QR-02 | Interfaz · [componente QR](../web/src/qr.component.ts) | Crear el QR que abre el terminal y el que identifica la caja seleccionada en la [pantalla](../web/src/app.ts). | AP-04 | Q2 |
-| QR-03 | Interfaz · [cámara](../web/src/qr.component.ts) | Leer el QR en la imagen de la cámara y rellenar el campo de código. | QR-02 | Q3 |
-| QR-04 | Interfaz · [terminal](../web/src/app.ts) | Enviar la lectura cuando el operario confirme y avisar si la misma caja ya estaba registrada. | LE-03 | Q3 |
-| QR-05 | API · [hub](../server/Api/Program.cs) | Avisar a los puestos de esa recepción en cuanto se guarde una lectura. | LE-03 | Q4 |
-| QR-06 | Interfaz · [sesión Angular](../web/src/session.ts) | Consultar los datos al recibir el aviso y también a intervalos regulares. | AP-04, QR-05 | Q4 |
-| QR-07 | Aceptación · [recorrido](../qa/Browser/BrowserJourney.cs) | Abrir dos navegadores, enlazarlos con el QR de la pantalla y comprobar el contador del ordenador tras registrar una caja desde el móvil. | QR-02, QR-03, QR-04, QR-06 | Q2, Q3 |
-| QR-08 | Interfaz · [señales del terminal](../web/src/scan-signals.ts) | Dar una señal al leer la etiqueta y otra al conocer el resultado. Mostrar también el resultado en pantalla. | QR-03, QR-04 | Q5 |
-| QR-09 | Aceptación · [recorrido](../qa/Browser/BrowserJourney.cs) | Comprobar el sonido y la vibración al leer, guardar, repetir y rechazar un escaneo. | QR-08 | Q5 |
-| QR-10 | Interfaz · [puestos y etiquetas](../web/src/app.html) | Hacer visibles los QR de prueba y permitir que quien usa un solo teléfono elija un ejemplo para rellenar el formulario. | QR-02, QR-04 | Q6 |
-| QR-11 | Aceptación · [recorrido](../qa/Browser/BrowserJourney.cs) | Leer los QR mostrados, elegir un ejemplo en el mismo teléfono y comprobar dónde queda el cursor y cuándo cambia el contador. | QR-10 | Q6 |
-| QR-12 | Interfaz · [cabecera](../web/src/app.html) | Agrupar los tres puestos y distinguir el puesto abierto del botón que se selecciona con el teclado. | QR-04 | Q7 |
-| QR-13 | Aceptación · [recorrido](../qa/Browser/BrowserJourney.cs) | Cambiar de puesto con el teclado y comprobar que se abre la pantalla correcta en la misma recepción. | QR-12 | Q7 |
-| QR-14 | Interfaz · [panel de enlace](../web/src/pair-panel.ts) | Desde una etiqueta, abrir la cámara del teléfono para esa recepción y poder volver al mismo bulto. | QR-02, QR-03, PU-12 | Q8 |
-| QR-15 | Coordinación · [presentación](../presentacion/index.html) | Ofrecer el enlace al móvil junto al QR de la diapositiva. | QR-14 | Q8 |
-| QR-16 | Aceptación · [navegador](../qa/Browser/BrowserJourney.cs) | Leer el QR de acceso, abrir el móvil y comprobar que el ordenador vuelve a la etiqueta elegida. | QR-14, QR-15 | Q8 |
-| QR-17 | Interfaz · [supervisión](../web/src/app.html) | Mostrar las etiquetas desde el plano de carga y desde cada fila del manifiesto. | QR-14 | Q9 |
-| QR-18 | Aceptación · [navegador](../qa/Browser/BrowserJourney.cs) | Leer un QR del plano con la cámara virtual y comprobar en el ordenador el estado que queda al confirmar. | QR-17 | Q9 |
+| Tarea | Qué se encarga y dónde se revisa | Tareas previas | Criterio |
+|---|---|---|---|
+| QR-01 | Filtrar la lista de cajas y abrir la ficha de la caja elegida. Interfaz · [supervisión](../web/src/app.html). | AP-04 | Q1 |
+| QR-02 | Generar el QR que abre el lector del teléfono y el que contiene el código de la caja elegida en la [pantalla](../web/src/app.ts). Interfaz · [componente QR](../web/src/qr.component.ts). | AP-04 | Q2 |
+| QR-03 | Leer una etiqueta con la cámara y copiar su código al formulario. Interfaz · [cámara](../web/src/qr.component.ts). | QR-02 | Q3 |
+| QR-04 | Enviar los datos cuando se pulse Registrar bulto y mostrar si la caja ya estaba recibida. Interfaz · [terminal](../web/src/app.ts). | LE-03 | Q3 |
+| QR-05 | Avisar solo a los puestos de la recepción que acaba de cambiar. API · [servicio de avisos entre puestos](../server/Api/Program.cs). | LE-03 | Q4 |
+| QR-06 | Pedir la lista actualizada al recibir el aviso y también a intervalos regulares. Interfaz · [sesión Angular](../web/src/session.ts). | AP-04, QR-05 | Q4 |
+| QR-07 | Enlazar dos navegadores usando el QR visible. Registrar una caja en el móvil y leer el contador del ordenador. Aceptación · [recorrido](../qa/Browser/BrowserJourney.cs). | QR-02, QR-03, QR-04, QR-06 | Q2, Q3 |
+| QR-08 | Dar una señal al reconocer el código y otra al recibir el resultado del registro. Mostrar también el resultado en pantalla. Interfaz · [señales del terminal](../web/src/scan-signals.ts). | QR-03, QR-04 | Q5 |
+| QR-09 | Comprobar cuándo se pide sonido y vibración al leer una caja, registrarla, repetirla o rechazar el registro. Aceptación · [recorrido](../qa/Browser/BrowserJourney.cs). | QR-08 | Q5 |
+| QR-10 | Ofrecer las etiquetas en ambos puestos. Desde un solo teléfono, permitir que un ejemplo rellene el formulario. Interfaz · [puestos y etiquetas](../web/src/app.html). | QR-02, QR-04 | Q6 |
+| QR-11 | Leer los QR de ejemplo, elegir uno en el propio terminal y comprobar que el cursor vuelve al código y que el total solo sube al confirmar. Aceptación · [recorrido](../qa/Browser/BrowserJourney.cs). | QR-10 | Q6 |
+| QR-12 | Agrupar los botones de los tres puestos e indicar cuál está abierto y cuál tiene el foco del teclado. Interfaz · [cabecera](../web/src/app.html). | QR-04 | Q7 |
+| QR-13 | Pasar de un puesto a otro con el teclado y comprobar que se mantiene la misma recepción. Aceptación · [recorrido](../qa/Browser/BrowserJourney.cs). | QR-12 | Q7 |
+| QR-14 | Desde la etiqueta de una caja, mostrar cómo abrir el lector de esa recepción en el móvil y cómo volver a ver la etiqueta en el ordenador. Interfaz · [panel de enlace](../web/src/pair-panel.ts). | QR-02, QR-03, PU-12 | Q8 |
+| QR-15 | Añadir el enlace al lector del móvil junto a la etiqueta de la presentación. Coordinación · [presentación](../presentacion/index.html). | QR-14 | Q8 |
+| QR-16 | Seguir el QR de acceso con el navegador móvil y comprobar que al cerrar el diálogo reaparece el bulto elegido en el ordenador. Aceptación · [navegador](../qa/Browser/BrowserJourney.cs). | QR-14, QR-15 | Q8 |
+| QR-17 | Abrir todas las etiquetas desde el dibujo del palé o una sola desde su fila en la lista. Interfaz · [supervisión](../web/src/app.html). | QR-14 | Q9 |
+| QR-18 | Leer con la cámara virtual una etiqueta del plano y comprobar que el ordenador muestra el cambio al confirmar. Aceptación · [navegador](../qa/Browser/BrowserJourney.cs). | QR-17 | Q9 |
+
+</details>
