@@ -1,37 +1,30 @@
 # Aceptación independiente en C#
 
-El móvil dice «Registrado». ¿Aparece también esa caja en el ordenador? ¿Se conserva al volver a abrir la recepción? Aquí están las pruebas que responden a esas preguntas usando la aplicación desde fuera. El resultado que se espera está escrito en las reglas de [recepción](../SPEC.md) y de [turno](../TURNO.md).
-
-El **arnés de aceptación** reúne dos programas en C# con .NET 10. Uno se comunica con la API, igual que lo haría otro puesto, y vuelve a leer los datos guardados. El otro maneja un navegador, abre el terminal y lee la etiqueta que muestra el ordenador. Para ver lo que encontraron sin instalar nada, ve a [Resultados de GitHub Actions](#resultados-de-github-actions). Las pruebas internas de las reglas, SQL Server y los avisos entre puestos están en la [suite del servidor](../server/Tests/).
+El arnés verifica los contratos de [recepción](../SPEC.md) y [turno](../TURNO.md) contra una instancia en ejecución. `qa/Contract` consume la API por HTTP con xUnit. `qa/Browser` ejercita la interfaz Angular con Playwright para .NET. Ambos proyectos usan C# y .NET 10. Cada escenario abre su propia sesión. Las pruebas de dominio, persistencia en SQL Server y notificación tras la transacción pertenecen a la [suite del servidor](../server/Tests/).
 
 ## Contrato de la API con xUnit
 
-**Qué se comprueba.** Cada escenario crea su propia recepción. Por ejemplo, uno envía ocho avisos a la vez sobre la misma caja. Después de recibir las respuestas, vuelve a pedir la recepción y cuenta cuántas cajas y anotaciones quedaron guardadas. Se llama *contrato* al acuerdo sobre qué debe devolver la API en cada situación.
+- **Recepción.** Se contrastan las respuestas de apertura, lectura y cierre con una nueva consulta del estado persistido. El caso concurrente envía ocho lecturas iguales de un bulto pendiente, cuenta los resultados de alta y duplicado y contrasta el contador y el historial de la sesión.
+- **Turno.** `ShiftWebTests` verifica los cuatro retrasos admitidos, restricciones de muelle, métricas, historial y control de revisión con `If-Match`. Cubre dos confirmaciones simultáneas y cuatro ampliaciones de una hora hasta las 13:00, seguidas de una ampliación rechazada. Filtro de ejecución: `--filter FullyQualifiedName~ShiftWebTests`.
 
-En el turno, el grupo `ShiftWebTests` prueba los cuatro retrasos admitidos, los huecos en los muelles, los minutos de espera y el historial. Dos supervisores intentan confirmar usando la misma versión de la agenda (`If-Match`). En otra prueba se añaden cuatro retrasos sucesivos de una hora. La descarga pasa de terminar a las 09:00 a terminar a las 13:00. Al pedir otros quince minutos, la agenda debe quedarse como estaba. Para ejecutar solo este grupo, añade `--filter FullyQualifiedName~ShiftWebTests`.
-
-**Cómo ejecutarlo.** Arranca la aplicación según el [README](../README.md#ejecución-local). Desde la carpeta principal, este comando ejecuta las pruebas y escribe el informe `contrato.trx`. xUnit es la herramienta que ejecuta los casos y compara el resultado con el esperado.
+Con la aplicación en ejecución, lanzar desde la raíz. El destino predeterminado es `http://localhost:8080`. Para otro entorno, definir `MUELLE_BASE_URL` con la URL del servicio, por ejemplo `https://muelle-doce.gastry.es` o el origen de Container Apps. [README](../README.md#ejecución-local) · [guía del despliegue](../deploy/azure/README.md)
 
 ```sh
 dotnet test qa/Contract -c Release --logger "trx;LogFileName=contrato.trx" --results-directory artifacts
 ```
 
-El destino por defecto es `http://localhost:8080`. Para probar la demo pública, asigna `https://muelle-doce.gastry.es` a la variable `MUELLE_BASE_URL` en la terminal donde ejecutas las pruebas. Para comprobar el acceso directo a Azure, usa en esa variable la dirección de Container Apps de la [guía del despliegue](../deploy/azure/README.md).
-
 ## Recorrido del navegador con Playwright para .NET
 
-Playwright abre la web y pulsa los controles como lo haría una persona. Estos son los recorridos que permiten distinguir lo que se mostró en pantalla de lo que quedó guardado:
-
-| Recorrido | Qué debe observar la prueba |
+| Escenario | Observaciones que comprueba el arnés |
 |---|---|
-| Doble escaneo en la portada | Prueba el reintento tras un error, envía dos lecturas de MD-011 y vuelve a consultar la recepción. Quedan once cajas y un movimiento de MD-011. Si se abre una recepción nueva desde la tarjeta de Supervisión, empieza con diez. |
-| Móvil y ordenador enlazados | Un navegador abre Supervisión y otro el terminal. Se leen el QR de enlace y la etiqueta visible en la web. Una cámara simulada de Chromium presenta esa etiqueta al lector. Leer el código rellena el formulario. Confirmarlo cambia el contador en el otro puesto. También se comprueban el duplicado, el daño con nota y el cierre. |
-| Etiquetas y señales | Se prueban las etiquetas de la portada, el manifiesto y la presentación. El móvil puede abrir la cámara y las etiquetas del plano mantienen su sitio al actualizarse. En Chromium se comprueba cuándo el navegador pide sonido y vibración al leer, guardar o repetir y que omite la señal de éxito al rechazar. En WebKit se registra una caja con ambos canales desactivados. |
-| Prueba con un solo dispositivo | Se leen los QR de una caja pendiente, de una recibida y de otra elegida en la lista. Elegir un ejemplo deja el cursor en el campo del código y el contador en diez hasta confirmar. En WebKit se registra un duplicado y se compara el historial antes y después. |
-| Dos supervisores | El ordenador y la tablet abren el mismo turno. Ambos comparan planes. El primero confirma con el teclado. El segundo intenta confirmar y ve el aviso de que la agenda cambió (HTTP 412). Vuelve a simular y confirma. Al recargar el ordenador aparecen las dos decisiones en su orden. |
-| Historial descargado | La prueba abre el CSV y comprueba su nombre, la codificación y las dos revisiones. El motivo que empieza por un signo e incluye comillas y un punto y coma debe conservarse entero en una celda. |
+| Ensayo de doble lectura | Recuperación tras error, respuestas de los dos terminales y consulta posterior por HTTP. La sesión del ensayo pasa a once recibidos con una lectura de MD-011. Una sesión creada desde Supervisión comienza con diez. |
+| Dos puestos enlazados | Dos contextos de navegador comparten el identificador de sesión. La cámara virtual de Chromium decodifica el QR generado por la aplicación. La captura rellena el formulario y la confirmación actualiza el contador del otro puesto. También se verifican duplicado, daño con nota y cierre. |
+| Etiquetas y señales | Se decodifican etiquetas de la portada, manifiesto, plano y presentación. La galería conserva su orden tras un alta. Se observan llamadas a las API de audio y vibración en captura, alta y duplicado y su ausencia como señal de éxito en rechazos. La entrada manual en WebKit funciona con ambos canales desactivados. |
+| Entrada de ejemplo en un único dispositivo | Se seleccionan un pendiente, un recibido y otro bulto del manifiesto. El foco vuelve al código y seleccionar un ejemplo no altera el contador. En WebKit se compara el historial antes y después de confirmar un duplicado. |
+| Confirmación concurrente | Escritorio y tablet simulan sobre la misma revisión. El primer puesto confirma con teclado y el segundo recibe HTTP 412. Tras simular y confirmar con la nueva revisión, una recarga recupera ambas decisiones en orden. La aserción pendiente sobre el borrador se detalla en [DE-09](../specs/06-decision.md). |
+| Exportación CSV | Se verifican nombre, codificación, orden de las revisiones y conservación en una celda del motivo con signo inicial, punto y coma y comillas. |
 
-**Cómo ejecutarlo.** Primero se compila el proyecto para generar el instalador de Playwright. El segundo comando usa PowerShell para instalar los dos navegadores. En Linux se puede añadir `--with-deps` para instalar sus dependencias del sistema. La cámara requiere HTTPS o `localhost`.
+La compilación genera el instalador de Playwright. La instalación requiere PowerShell y en Linux admite `--with-deps` para las dependencias del sistema. La captura de cámara necesita HTTPS o `localhost`.
 
 ```sh
 dotnet build qa/Browser -c Release
@@ -39,27 +32,26 @@ pwsh qa/Browser/bin/Release/net10.0/playwright.ps1 install chromium webkit
 dotnet run --no-build -c Release --project qa/Browser -- --base http://localhost:8080 --webkit --presentacion --json artifacts/navegador.json
 ```
 
-- `--screenshots CARPETA` guarda imágenes del recorrido en la carpeta indicada.
-- `--webkit` añade las pruebas con teclado a tamaño de tablet. El comando anterior incluye ese motor y Chromium, como en GitHub. Cambia `--base` si quieres abrir otro despliegue.
-- `--presentacion` añade los experimentos de las veinte lecturas y los dos supervisores. Para el segundo, la prueba recoge las respuestas 200 y 412, abre el turno y comprueba que el motivo guardado es el del plan aceptado. Repite el experimento y comprueba que la nueva agenda es independiente.
+| Opción | Uso |
+|---|---|
+| `--base URL` | Origen de la aplicación bajo prueba. |
+| `--screenshots CARPETA` | Guarda capturas del recorrido. |
+| `--webkit` | Añade la cobertura de teclado en WebKit a dimensiones de tablet. |
+| `--presentacion` | Ejecuta los ensayos de veinte lecturas y dos supervisores. Para el turno compara HTTP 200 y 412 con el motivo persistido y comprueba el aislamiento al repetir el ensayo. |
 
 ## Resultados de GitHub Actions
 
-Abre una de estas ejecuciones en GitHub. En la sección **Artifacts** puedes descargar el paquete correspondiente. Un archivo `.trx` es el informe que muestra el resultado de cada prueba.
-
-| Ejecución | Paquete para descargar | Qué mirar |
+| Flujo | Artefacto | Contenido |
 |---|---|---|
-| [Probar API y SQL Server](../.github/workflows/sql.yml) | `pruebas-sql-server` | `recepcion.trx` recoge las pruebas sobre SQL Server 2022. `historial-inicial.trx` muestra el fallo histórico: el contador indicaba diez cajas recibidas y la prueba encontró cero lecturas en el historial. |
-| [Verificar recepción](../.github/workflows/verify.yml) | `evidencia-recepcion` | `contrato.trx` contiene los resultados por HTTP y `navegador.json` los pasos observados en la web. `openapi.json` describe las operaciones que ofrecía el contenedor. `shift-v1.json` recoge las agendas posibles y los cambios entre ellas. |
+| [Probar API y SQL Server](../.github/workflows/sql.yml) | `pruebas-sql-server` | `recepcion.trx` recoge las pruebas sobre SQL Server 2022. `historial-inicial.trx` conserva la aserción que detectó cero lecturas iniciales en la versión histórica. |
+| [Verificar recepción](../.github/workflows/verify.yml) | `evidencia-recepcion` | `contrato.trx` con las pruebas HTTP, `navegador.json` con los pasos observados, `openapi.json` servido por el contenedor y `shift-v1.json` con las agendas y transiciones del planificador. |
 
-El [control documental](../tools/check_docs.py) comprueba que existen los archivos enlazados y que las operaciones de las especificaciones coinciden con la lista de la API. El trabajo de SQL compara las cifras del README con su TRX. El de aceptación compara el OpenAPI publicado con el que sirvió el contenedor y comprueba las cifras de peticiones, navegador y agendas. La dirección del servidor indicada en OpenAPI depende del origen desde el que se consulte.
+El [control documental](../tools/check_docs.py) comprueba enlaces locales e inventario de operaciones HTTP. El flujo SQL contrasta las cifras de dominio e integración con el TRX. El de aceptación compara el esquema servido por el contenedor con el publicado y comprueba las cifras de casos HTTP, navegador y catálogo. El campo `servers` de OpenAPI depende del origen consultado.
 
 ## Renovar la evidencia publicada
 
-Estos pasos son para quien actualice las cifras de la presentación, las capturas o los resultados enlazados en el README.
-
-1. **Elegir una versión.** Busca las ejecuciones con `gh run list --workflow sql.yml` y `gh run list --workflow verify.yml`. Comprueba con `gh run view ID --json headSha` que las dos corresponden al mismo código y revisa los resultados. Si cambió una cifra o una operación de la API, ambos flujos conservan los archivos necesarios aunque el control documental señale la diferencia.
-2. **Descargar los informes.** Desde la carpeta principal, descarga los dos paquetes en directorios nuevos dentro de `artifacts/`. Este ejemplo usa la versión `c672c1a`. Para otra versión, sustituye los identificadores de ejecución, el identificador de código (SHA) y las carpetas.
+1. **Seleccionar el commit.** Localizar los dos trabajos con `gh run list --workflow sql.yml` y `gh run list --workflow verify.yml`. Comprobar el SHA de ambos con `gh run view ID --json headSha` y revisar los resultados. Si han cambiado las cifras o el contrato, ambos trabajos conservan los artefactos para actualizar la documentación.
+2. **Descargar y procesar los informes.** Usar directorios nuevos bajo `artifacts/`. El ejemplo corresponde a `c672c1a`. Para otra revisión, sustituir los dos identificadores de ejecución, el SHA y los directorios.
 
    ```sh
    gh run download 47132312068 --name pruebas-sql-server --dir artifacts/c672c1a/sql
@@ -67,7 +59,7 @@ Estos pasos son para quien actualice las cifras de la presentación, las captura
    python tools/presentation_evidence.py artifacts/c672c1a/sql --commit c672c1aa22ace161db4fb4c23b28acc76eb840c9 --run 47132312068 --acceptance artifacts/c672c1a/aceptacion --acceptance-run 47132312277
    ```
 
-3. **Comprobar el texto generado.** El último comando actualiza el bloque de resultados del README, las cifras y fragmentos de C# de la presentación y la copia de OpenAPI. Si cambió lo que una persona ve al usar la app, revisa también los criterios y el ejemplo correspondiente. Conserva los enlaces a la versión original cuando documenten un fallo histórico.
-4. **Regenerar y leer el PDF.** Sirve la presentación junto a la API, por ejemplo con `docker compose up --build -d` o con Wrangler como indica el [README](../README.md#despliegue). Instala `python -m pip install playwright` y `python -m playwright install chromium`. Ejecuta `python tools/export_pdf.py --base http://localhost:8080` con la dirección que estés probando. El exportador ejecuta los dos experimentos y añade un enlace público a cada diapositiva. Revisa el PDF, vuelve a empaquetarlo y comprueba la presentación publicada.
-5. **Actualizar los vídeos afectados.** Si cambian las pantallas, el recorrido de recepción o la cifra que muestra al final, vuelve a grabar el material. Para el [recorrido de recepción](../media/render.py), por ejemplo, ejecuta `python media/render.py http://localhost:8080 artifacts/c672c1a/sql`. El último fotograma toma la cifra del TRX descargado. Su [registro](../media/recorrido.evidencia.json) guarda esa cifra y la huella SHA-256 del MP4. El [recorrido del turno](../media/render_turno.py) recibe solo la dirección de la aplicación. Comprueba los fotogramas finales y vuelve a empaquetar los vídeos.
-6. **Contrastar la entrega con los informes.** Para el ejemplo anterior, ejecuta `python tools/check_docs.py --sql-report artifacts/c672c1a/sql/recepcion.trx --acceptance artifacts/c672c1a/aceptacion`. Además de los documentos, el control comprueba que la cifra del vídeo corresponde a las pruebas publicadas y que su huella identifica el MP4 distribuido.
+3. **Revisar el resultado generado.** El generador actualiza el bloque de resultados del README, las cifras y los fragmentos de C# de la presentación y la copia de OpenAPI. Si cambia un comportamiento, actualizar también el contrato y su ficha. Conservar la revisión original en referencias a fallos históricos.
+4. **Regenerar y revisar el PDF.** Servir la presentación junto a la API mediante `docker compose up --build -d` o Wrangler según el [README](../README.md#despliegue). Instalar Playwright con `python -m pip install playwright` y `python -m playwright install chromium`. Ejecutar `python tools/export_pdf.py --base http://localhost:8080` con el origen bajo prueba. El exportador ejecuta ambos experimentos y añade un enlace público por diapositiva. Revisar el PDF, empaquetarlo y verificar la presentación publicada.
+5. **Actualizar los vídeos afectados.** Regenerar el [recorrido de recepción](../media/render.py) si cambian las pantallas, el flujo o la cifra publicada. Ejemplo: `python media/render.py http://localhost:8080 artifacts/c672c1a/sql`. El último fotograma toma la cifra del TRX y el [registro](../media/recorrido.evidencia.json) conserva la cifra y la huella SHA-256 del MP4. El [recorrido del turno](../media/render_turno.py) recibe el origen como único argumento. Revisar los fotogramas finales y empaquetar los vídeos.
+6. **Validar la entrega.** Para el ejemplo anterior, ejecutar `python tools/check_docs.py --sql-report artifacts/c672c1a/sql/recepcion.trx --acceptance artifacts/c672c1a/aceptacion`. El control comprueba además la cifra de pruebas mostrada en el vídeo y la huella del archivo distribuido.
