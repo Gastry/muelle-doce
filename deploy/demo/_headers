@@ -1,0 +1,3 @@
+/*
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(self), microphone=()

@@ -138,6 +138,16 @@ Ejercita la portada con Playwright desde un navegador nuevo. En el primer intent
 
 **Comprobación de entrega.** El estado persistido debe contener once recibidos y exactamente un `scan` de MD-011. Comprueba que el enlace del terminal apunta a ese mismo identificador y que las tarjetas permiten llegar a los contenidos de puestos, IA y tecnologías. La tarjeta de una nueva recepción de Supervisión debe abrir una sesión con diez recibidos, independiente del ensayo.
 
+### PU-14. Abrir el dominio cuando Azure está en reposo
+
+**Rol** Coordinación · **Punto de entrada** [rutas del dominio](../wrangler.jsonc) · **Dependencias** PU-02, PU-03, PU-09 y PU-12 · **Criterio** [P7](#criterio-p7)
+
+Entrega el HTML de Angular, sus dependencias, la etiqueta QR y las diapositivas desde el alojamiento estático del dominio. Extrae los archivos de la misma imagen que aprobó el flujo de publicación. Una visita con el enlace de un terminal debe cargar la interfaz conservando la sesión y la petición de abrir el escáner. Envía las peticiones de datos y de SignalR al contenedor. Conserva las etiquetas de revisión fuertes del turno y la reproducción de vídeo por rangos.
+
+Al entrar en la guía, consulta la disponibilidad de la API una vez en segundo plano. Si la persona abre una recepción mientras esa consulta sigue pendiente, comparte la espera. Durante el arranque se puede reintentar la consulta de disponibilidad y abrir de nuevo una conexión SQL que todavía devuelve 40613. Ejecuta el alta una sola vez cuando el servicio responda. Mantén el mínimo de cero réplicas y la pausa de SQL.
+
+**Comprobación de entrega.** Retén la consulta inicial en el navegador. La guía y sus enlaces deben aparecer y el ensayo debe indicar que está conectando. Mientras se mantiene la espera, cuenta cero altas. Devuelve un 503 a la consulta, deja que responda el siguiente intento y comprueba que llega un solo POST de apertura. En el dominio publicado, contrasta el HTML con el de la imagen y verifica por separado el recorrido completo hasta leer los once bultos de SQL. [Arnés de navegador](../qa/Browser/BrowserJourney.cs) · [Procedimiento de publicación](../deploy/azure/README.md)
+
 ## Criterios de aceptación
 
 | ID | Ámbito | Condición de aceptación |
@@ -148,5 +158,6 @@ Ejercita la portada con Playwright desde un navegador nuevo. En el primer intent
 | <a name="criterio-p4"></a>P4 | Verificación posterior al despliegue | La revisión activa corresponde al digest solicitado. Por HTTPS, `/health` devuelve `ready` y `/api/capabilities` declara SQL Server y SignalR. El alta de una sesión y un `GET` posterior devuelven el mismo identificador. [Ejecución completa y prueba de persistencia](https://github.com/Gastry/muelle-doce/actions/runs/47141759812/attempts/2) |
 | <a name="criterio-p5"></a>P5 | Identificación de la entrega | La cabecera de los tres puestos, la presentación, el PDF y el README identifican a Juan Mauricio Piano Monzó y a Improving Logistics & Consulting. [Cabecera](../web/src/app.html) · [Portada](../presentacion/index.html) · [PDF](../presentacion/muelle-doce.pdf) |
 | <a name="criterio-p6"></a>P6 | Portada pública | Cada ensayo de doble lectura crea una sesión independiente. La portada presenta las dos respuestas y enlaza la recepción consultada tras la escritura. Da acceso a los tres puestos, las especificaciones, la regresión histórica y los informes de pruebas. [Guía](../web/src/guide/guide.html) · [Recorrido de aceptación](../qa/Browser/BrowserJourney.cs) |
+| <a name="criterio-p7"></a>P7 | Apertura tras inactividad | La guía y la presentación se pueden leer aunque la API tarde en arrancar. La primera operación conserva la sesión solicitada y se ejecuta una sola vez. Las lecturas y decisiones se verifican contra Azure SQL. |
 
-El dominio del portfolio reenvía las peticiones y la conexión de SignalR al origen de Azure Container Apps. Las comprobaciones de P4 se realizan contra el origen HTTPS publicado por el flujo de despliegue.
+Las comprobaciones de P4 se realizan contra el origen HTTPS publicado por el flujo de despliegue. P7 cubre la entrada por el dominio público.

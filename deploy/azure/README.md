@@ -1,6 +1,6 @@
 # Despliegue de Muelle Doce en Azure
 
-El dominio `muelle-doce.gastry.es` reenvía HTTP sobre TLS y WebSocket a Azure Container Apps. La imagen Docker contiene Angular y la API ASP.NET Core. El despliegue usa Azure SQL Database para las recepciones y las decisiones de turno. En desarrollo local, Docker Compose ejecuta SQL Server 2022 Developer. [origen de Container Apps](https://ca-muelle-doce-demo.redwater-e2e84c39.northeurope.azurecontainerapps.io/)
+El dominio `muelle-doce.gastry.es` sirve Angular y la presentación con Cloudflare Workers Static Assets. La API REST y las conexiones WebSocket llegan a ASP.NET Core en Azure Container Apps. La imagen Docker contiene también una copia completa de la web. El despliegue usa Azure SQL Database para las recepciones y las decisiones de turno. En desarrollo local, Docker Compose ejecuta SQL Server 2022 Developer. [Origen de Container Apps](https://ca-muelle-doce-demo.redwater-e2e84c39.northeurope.azurecontainerapps.io/)
 
 ## Recursos de la demo
 
@@ -24,7 +24,11 @@ El dominio `muelle-doce.gastry.es` reenvía HTTP sobre TLS y WebSocket a Azure C
 
 El flujo comprueba que la revisión activa ejecuta el digest solicitado. Después consulta `/health` y `/api/capabilities`, crea una recepción y vuelve a leerla por su identificador. El resumen de un despliegue completo conserva el origen HTTPS verificado. [primer despliegue verificado](https://github.com/Gastry/muelle-doce/actions/runs/47141759812/attempts/2) · [publicaciones de Azure](https://github.com/Gastry/muelle-doce/actions/workflows/azure.yml)
 
-Las rutas de `/presentacion/` y `/media/` son estables entre versiones. El Worker obtiene el contenido de Azure y exige revalidación en el navegador. Tras un cambio de material publicado, comparar el PDF y el MP4 descargados desde el dominio del portfolio con los archivos del commit desplegado. [Opciones de caché de Workers](https://developers.cloudflare.com/workers/runtime-apis/fetch/)
+## Publicar el dominio del portfolio
+
+1. Sitúate en el commit desplegado con el árbol limpio. Ejecuta `python tools/package_demo.py --azure-run ID` en la raíz, usando el identificador de la ejecución de publicación. El comando comprueba el commit, descarga el artefacto `web-publica` extraído de esa imagen y prepara `publish/`. Ejecuta `npx wrangler@4 deploy` con la cuenta del dominio. Repite este paso al publicar o revertir la web.
+2. Compara el HTML de la raíz y el PDF de `/presentacion/` en ambos orígenes. Verifica que la etiqueta QR de la guía se carga y que un enlace con `?view=operario&session=…&scan=1` conserva la sesión. Las rutas `/api/`, `/hubs/`, `/health` y `/openapi/` llegan a Azure. Los vídeos de `/media/` se sirven desde esa imagen para admitir peticiones por rangos en Safari. [Rutas](../../wrangler.jsonc) · [Límites de los archivos estáticos](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/)
+3. Prueba el doble escaneo y consulta el historial guardado. Para comprobar una reanudación lenta de forma repetible, el arnés de navegador retiene la primera consulta de disponibilidad. En una visita real, la guía hace una consulta de lectura en segundo plano. Si SQL indica que sigue despertando (40613), el servidor reintenta abrir la conexión antes de iniciar la transacción. [Reanudación de Azure SQL](https://learn.microsoft.com/azure/azure-sql/database/serverless-tier-auto-pause-resume?view=azuresql)
 
 ## Coste
 

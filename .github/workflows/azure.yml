@@ -41,6 +41,19 @@ jobs:
             --label "org.opencontainers.image.revision=$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/image.json" .
           digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$RUNNER_TEMP/image.json")
           echo "referencia=$image@$digest" >> "$GITHUB_OUTPUT"
+      - name: Extraer la web pública de la misma imagen
+        env:
+          IMAGE: ${{ steps.publicar.outputs.referencia }}
+        run: |
+          mkdir "$RUNNER_TEMP/web-publica"
+          container=$(docker create "$IMAGE")
+          docker cp "$container:/app/wwwroot/." "$RUNNER_TEMP/web-publica"
+          docker rm "$container"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-publica
+          path: ${{ runner.temp }}/web-publica
+          if-no-files-found: error
   deploy:
     needs: imagen
     if: ${{ !inputs.solo_imagen }}

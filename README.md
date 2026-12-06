@@ -95,7 +95,9 @@ El flujo manual exige las dos verificaciones del mismo commit de `main`, publica
 
 El entorno de GitHub `azure-demo` usa OIDC y las variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP` y `AZURE_CONTAINER_APP`. Admite revisores obligatorios. La aplicación requiere ingreso HTTPS al puerto 8080, acceso a GHCR y una referencia secreta para `ConnectionStrings__Recepciones` con permisos de migración en la base de pruebas.
 
-El [Worker](deploy/demo/worker.mjs) reenvía el dominio del portfolio al origen HTTPS de Azure. Para ejecutar la variante SQLite en local, compilar Angular con `npm ci` y `npm run build` desde `web/` y ejecutar en la raíz `python tools/package_demo.py` y `npx wrangler@4 dev --local --infer-origin-from-routes=false`. Los cambios de aplicación se publican en Azure desde GitHub. Los cambios de encaminamiento del dominio se publican con `npx wrangler@4 deploy`.
+Cloudflare sirve la portada, Angular, los QR de muestra y la presentación desde el dominio del portfolio. Puedes leer la guía mientras Azure arranca. Las recepciones, decisiones de turno y conexiones de SignalR siguen llegando a la API de Azure. Tras desplegar en Azure, publica los archivos de esa imagen con `python tools/package_demo.py --azure-run ID` y `npx wrangler@4 deploy`. [Rutas del dominio](wrangler.jsonc) · [Publicación del dominio](deploy/azure/README.md#publicar-el-dominio-del-portfolio)
+
+Para ejecutar la variante SQLite en local, compila Angular con `npm ci` y `npm run build` desde `web/`. En la raíz, ejecuta `python tools/package_demo.py` y `npx wrangler@4 dev --local --infer-origin-from-routes=false`.
 
 ## Probar la aplicación
 

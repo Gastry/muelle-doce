@@ -13,7 +13,7 @@ Los contratos de [recepción](../SPEC.md) y [turno](../TURNO.md) definen el comp
 | [05 · Comparar planes](05-simulacion.md) | Cálculo de alternativas, compatibilidad de muelles, espera y desempates. | S1–S4 |
 | [06 · Confirmar un plan](06-decision.md) | Control de revisión, persistencia de decisiones y exportación del historial. | D1–D5 |
 | [07 · Revisar el trabajo](07-verificacion.md) | Límites por rol, regresión histórica y aceptación independiente. | V1–V4 |
-| [08 · Publicar en Azure](08-publicacion.md) | Procedencia de la imagen, permisos, publicación y verificación en Azure. | P1–P6 |
+| [08 · Publicar en Azure](08-publicacion.md) | Procedencia de la imagen, permisos, publicación en Azure y apertura del dominio tras una pausa. | P1–P7 |
 
 ## Cómo entregar una tarea a un agente
 

@@ -100,8 +100,9 @@ export class Reception extends DurableObject {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.hostname === "muelle-doce.gastry.es") {
-      // Keep QR links, REST traffic and SignalR on the public portfolio origin.
+    if (url.hostname === "muelle-doce.gastry.es" &&
+        /^\/(?:api|hubs|health|openapi|media)(?:\/|$)/i.test(url.pathname)) {
+      // ASP.NET handles data, WebSockets and byte-range video playback.
       url.hostname = "ca-muelle-doce-demo.redwater-e2e84c39.northeurope.azurecontainerapps.io";
       const upstream = new Request(url, request);
       upstream.headers.delete("Host");
@@ -115,8 +116,8 @@ export default {
         reply.headers.set("Cache-Control", "no-store, no-transform");
         return reply;
       }
-      if (url.pathname.startsWith("/presentacion/") || url.pathname.startsWith("/media/")) {
-        // Presentation assets and recorded demos retain their public filenames across releases.
+      if (url.pathname.startsWith("/media/")) {
+        // Recorded demos retain their public filenames across releases.
         const origin = await fetch(upstream, { cache: "no-store" });
         const reply = new Response(origin.body, origin);
         reply.headers.set("Cache-Control", "no-cache");
