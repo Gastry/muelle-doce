@@ -10,7 +10,7 @@ Aplicación web de recepción de mercancías y planificación de muelles. Prepar
 |---|---|
 | [Contrato de recepción](SPEC.md) | Modelo de bulto, altas y duplicados, cierre y operaciones HTTP. |
 | [Contrato de turno](TURNO.md) | Restricciones del planificador, revisión de agenda y confirmación de decisiones. |
-| [Especificaciones y tareas](specs/README.md) | Criterios de aceptación, dependencias, responsables y referencias a las pruebas. |
+| [Especificaciones y tareas](specs/README.md) | Encargos de desarrollo con alcance, dependencias y comprobaciones de entrega. [Ejemplo: validación de una lectura](specs/02-lecturas.md#le-01-validar-los-datos-de-una-lectura). |
 | [Acuerdos de trabajo](AGENTS.md) | Límites por rol, revisión del diff y mantenimiento de contratos. |
 | [Arnés de aceptación](qa/README.md) | Pruebas independientes por HTTP y navegador, comandos e informes. |
 | [Despliegue en Azure](deploy/azure/README.md) | Recursos, identidades, conexión SQL y verificación del contenedor publicado. |

@@ -17,19 +17,18 @@ Los contratos de [recepción](../SPEC.md) y [turno](../TURNO.md) definen el comp
 
 ## Cómo entregar una tarea a un agente
 
-Cada tarea tiene un identificador estable, un responsable, dependencias y al menos un criterio de aceptación. El encargo debe indicar qué datos preparar, qué operación realizar, qué resultado observar y en qué archivos se permite trabajar. Si falta una regla de negocio, coordinación la acuerda con la persona responsable antes de encargar la implementación. [acuerdos de trabajo](../AGENTS.md)
+Entrega al agente el enlace directo al encargo. Cada apartado identifica el rol, el archivo de entrada, las tareas de las que depende y los criterios que debe cumplir. El cuerpo concreta los datos de partida, el cambio que hay que implementar y cómo verificarlo. Los enlaces de dependencia permiten localizar la operación que debe existir antes de empezar. El alcance de escritura de cada rol se define en los [acuerdos de trabajo](../AGENTS.md).
 
-**Ejemplo de encargo · LE-04.** Prueba de integración para el criterio L3, dependiente de LE-03.
+Por ejemplo, el registro de un bulto se reparte en encargos distintos:
 
-| Campo | Especificación del trabajo |
-|---|---|
-| Alcance | Rol `api`. Añadir o mantener el caso en `server/Tests/`. |
-| Precondición | Recepción abierta con diez bultos recibidos. MD-011 está pendiente. |
-| Estímulo | Enviar veinte solicitudes concurrentes para MD-011 con `condition: ok` y la misma nota. |
-| Aserciones | Una respuesta `registered` y diecinueve `duplicate`. Al consultar de nuevo la recepción, `received` vale 11 y existe un único movimiento `scan` de MD-011. |
-| Revisión de la entrega | Revisar el diff completo, ejecutar `python tools/scope.py api` sobre los cambios preparados y adjuntar el resultado de la prueba contra SQL Server. |
+- [LE-01 · Validación de la lectura](02-lecturas.md#le-01-validar-los-datos-de-una-lectura) recibe el manifiesto, los datos del terminal y una hora fija. Su entrega es la regla de dominio, con los límites de la nota y los errores esperados.
+- [LE-03 · Escritura en SQL Server](02-lecturas.md#le-03-guardar-el-bulto-y-el-movimiento-en-una-transacción) usa esa decisión dentro de la transacción que guarda el bulto y el movimiento.
+- [LE-04 · Prueba de concurrencia](02-lecturas.md#le-04-probar-veinte-escaneos-concurrentes) se encarga al rol API con SQL Server disponible. El resultado se contrasta con una nueva consulta HTTP después de las veinte solicitudes.
+- [LE-05 · Aceptación por HTTP](02-lecturas.md#le-05-verificar-el-conflicto-desde-un-cliente-http) se encarga al rol de aceptación. Verifica desde un cliente que un conflicto no sobrescribe la lectura original.
 
-La prueba independiente de aceptación ejercita el mismo contrato con ocho solicitudes HTTP. Su resultado esperado se deriva de L3. [Prueba del servidor](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c664e/server/Tests/ReceptionHttpTests.cs#L136) · [Prueba externa](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c664e/qa/Contract/RecepcionWebTests.cs#L170)
+En la revisión de cada entrega se contrasta el diff con el alcance del rol y se recoge el resultado de su comprobación. Una tarea puede describir una prueba que aún falta escribir. [DE-09](06-decision.md#de-09-comprobar-el-borrador-inmediatamente-después-del-conflicto) identifica expresamente esa situación.
+
+Para L3, la prueba del servidor lanza veinte solicitudes y la prueba externa de aceptación lanza ocho. En ambos casos se exige un solo registro del bulto. [Prueba del servidor](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c664e/server/Tests/ReceptionHttpTests.cs#L136) · [Prueba externa](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c664e/qa/Contract/RecepcionWebTests.cs#L170)
 
 Prueba de integración, desde la raíz con el SDK .NET 10 y una base SQL Server de pruebas configurada. [Preparar el entorno](../README.md#ejecución-local)
 
@@ -39,6 +38,8 @@ dotnet test server/Tests --filter FullyQualifiedName~TwentyConcurrentScansProduc
 
 ## Procedencia y mantenimiento
 
-Los contratos de recepción y turno se introdujeron antes de implementar cada flujo. El desglose detallado en tareas se reconstruyó el **3 de diciembre de 2026** a partir de los contratos, el código y las pruebas de la [revisión b9a190c](https://github.com/Gastry/muelle-doce/commit/b9a190c). [Especificación inicial de recepción](https://github.com/Gastry/muelle-doce/commit/7a8a807) · [Especificación inicial del turno](https://github.com/Gastry/muelle-doce/commit/7b9a3a3)
+Los contratos de recepción y turno se introdujeron antes de implementar cada flujo. La primera descomposición en tareas se reconstruyó el **3 de diciembre de 2026** a partir de los contratos, el código y las pruebas de la [revisión b9a190c](https://github.com/Gastry/muelle-doce/commit/b9a190c). [Especificación inicial de recepción](https://github.com/Gastry/muelle-doce/commit/7a8a807) · [Especificación inicial del turno](https://github.com/Gastry/muelle-doce/commit/7b9a3a3)
+
+El **6 de diciembre de 2026** se ampliaron los encargos con entradas, límites de implementación, dependencias y comprobaciones de entrega a partir del sistema existente. Las fechas y el orden del trabajo original se pueden consultar en Git.
 
 Para cambios nuevos, se acuerda primero el comportamiento y un criterio observable. Se delimita después la tarea de implementación o verificación. Una entrega conserva la relación entre el criterio, el cambio y su prueba. Los enlaces a regresiones históricas se fijan a la revisión examinada. Las comprobaciones que falten se mantienen identificadas como pendientes. [Guía de GitHub Spec Kit](https://github.github.com/spec-kit/quickstart)
