@@ -25,7 +25,7 @@ import { ReceptionService } from './session'
       <p role="alert">{{ error() }}</p>
       <button type="button" class="btn outline" (click)="load()">Reintentar</button>
     } @else {
-      <p role="status">Preparando el enlace de esta recepción…</p>
+      <p role="status">Preparando el enlace. La primera conexión tras una pausa puede tardar un momento.</p>
     }
     @if (notice()) { <p role="status">{{ notice() }}</p> }
   `,

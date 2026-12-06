@@ -50,9 +50,36 @@ export class ReceptionService implements OnDestroy {
   private generation = 0
   private syncing = false
   private pairingSample?: Promise<string>
+  private startupProbe?: Promise<unknown>
+
+  prepareService(): Promise<unknown> {
+    this.startupProbe ??= this.request('/api/capabilities', 'GET', undefined, 30000)
+      .finally(() => { this.startupProbe = undefined })
+    return this.startupProbe
+  }
+
+  private async openReception(id: string | null = null): Promise<Reception> {
+    // Azure can return a gateway error while the container and its database resume.
+    // Only the read-only probe can be repeated automatically.
+    const deadline = Date.now() + 90000
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await this.prepareService()
+        break
+      } catch (error) {
+        const transient = !(error instanceof ApiError) || [502, 503, 504, 520, 521, 522, 523, 524].includes(error.status)
+        const delay = Math.min(attempt * 2000, 10000)
+        if (!transient || !navigator.onLine || Date.now() + delay >= deadline) throw error
+        await new Promise(resolve => setTimeout(resolve, delay))
+      }
+    }
+    return id
+      ? this.request<Reception>('/api/sessions/' + encodeURIComponent(id), 'GET', undefined, 90000)
+      : this.request<Reception>('/api/sessions', 'POST', undefined, 90000)
+  }
 
   pairingSampleId(): Promise<string> {
-    this.pairingSample ??= this.request<Reception>('/api/sessions', 'POST')
+    this.pairingSample ??= this.openReception()
       .then(reception => reception.id)
       .catch(error => {
         this.pairingSample = undefined
@@ -67,9 +94,7 @@ export class ReceptionService implements OnDestroy {
     this.session.set(null)
     this.storage.set('')
     this.connection.set('joining')
-    const value = id
-      ? await this.request<Reception>('/api/sessions/' + encodeURIComponent(id))
-      : await this.request<Reception>('/api/sessions', 'POST')
+    const value = await this.openReception(id)
     if (epoch === this.generation) {
       this.session.set(value)
       this.connection.set('poll')
@@ -89,7 +114,7 @@ export class ReceptionService implements OnDestroy {
   }
 
   async tryDoubleScan(code: string) {
-    const initial = await this.request<Reception>('/api/sessions', 'POST')
+    const initial = await this.openReception()
     const path = '/api/sessions/' + encodeURIComponent(initial.id)
     const scan = () => this.request<ScanResult>(path + '/scans', 'POST', { code, condition: 'ok' })
     const readings = await Promise.all([scan(), scan()])
@@ -179,13 +204,13 @@ export class ReceptionService implements OnDestroy {
     }
   }
 
-  private async request<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
+  private async request<T>(url: string, method = 'GET', body?: unknown, timeoutMs = 20000): Promise<T> {
     let response: Response
     try {
       response = await fetch(url, {
         method,
         cache: 'no-store',
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(timeoutMs),
         headers:
           body === undefined
             ? { Accept: 'application/json' }

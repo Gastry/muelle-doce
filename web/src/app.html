@@ -66,7 +66,9 @@
             : 'No se pudo abrir la recepción'
       }}
     </h1>
-    @if (bootError()) {
+    @if (loading()) {
+      <p role="status">Conectando con el almacén. La primera conexión tras una pausa puede tardar un momento.</p>
+    } @else if (bootError()) {
       <p role="alert">{{ bootError() }}</p>
       <button class="btn ink" (click)="boot(invalidSession())">
         {{ invalidSession() ? 'Abrir otra recepción' : 'Reintentar conexión' }}

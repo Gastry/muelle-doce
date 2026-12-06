@@ -91,7 +91,8 @@ export class App implements OnInit {
   private bootGeneration = 0
 
   ngOnInit() {
-    if (!this.isGuide && !this.isPairPage) void this.boot()
+    if (this.isGuide) void this.api.prepareService().catch(() => {})
+    else if (!this.isPairPage) void this.boot()
   }
 
   private isGuideUrl() {

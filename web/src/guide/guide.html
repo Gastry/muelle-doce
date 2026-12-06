@@ -32,6 +32,7 @@
       </div>
       <div role="status" class="lab-result" data-testid="guide-result">
         @if (error()) { {{ error() }} }
+        @else if (pending()) { Conectando con el almacén. La primera conexión tras una pausa puede tardar un momento. }
         @else if (result(); as r) {
           <strong>{{ r.verified ? 'Una sola entrada en el historial.' : 'El resultado difiere de lo esperado.' }}</strong>
           Bultos recibidos: {{ r.before }} → {{ r.after }}. Movimientos de MD-011: {{ r.events }}.
