@@ -17,7 +17,7 @@ dotnet test qa/Contract -c Release --logger "trx;LogFileName=contrato.trx" --res
 
 | Escenario | Observaciones que comprueba el arnés |
 |---|---|
-| Ensayo de doble lectura | Recuperación tras error, respuestas de los dos terminales y consulta posterior por HTTP. La sesión del ensayo pasa a once recibidos con una lectura de MD-011. Una sesión creada desde Supervisión comienza con diez. |
+| Ensayo de doble lectura | El navegador retiene la primera consulta de disponibilidad y permite usar la portada mientras espera. Tras un 503 reintenta la consulta. Si falla el alta de la sesión, exige un solo POST. Al repetir el ensayo de forma explícita, la sesión pasa a once recibidos con una lectura de MD-011. Una sesión creada desde Supervisión comienza con diez. |
 | Dos puestos enlazados | Dos contextos de navegador comparten el identificador de sesión. La cámara virtual de Chromium decodifica el QR generado por la aplicación. La captura rellena el formulario y la confirmación actualiza el contador del otro puesto. También se verifican duplicado, daño con nota y cierre. |
 | Etiquetas y señales | Se decodifican etiquetas de la portada, manifiesto, plano y presentación. La galería conserva su orden tras un alta. Se observan llamadas a las API de audio y vibración en captura, alta y duplicado y su ausencia como señal de éxito en rechazos. La entrada manual en WebKit funciona con ambos canales desactivados. |
 | Entrada de ejemplo en un único dispositivo | Se seleccionan un pendiente, un recibido y otro bulto del manifiesto. El foco vuelve al código y seleccionar un ejemplo no altera el contador. En WebKit se compara el historial antes y después de confirmar un duplicado. |

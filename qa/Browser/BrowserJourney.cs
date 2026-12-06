@@ -54,8 +54,7 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
             DeviceScaleFactor = 2,
             ReducedMotion = ReducedMotion.Reduce
         });
-        var supervisor = await Page(desktop, options.Site);
-        await ReadGuide(supervisor);
+        var supervisor = await ReadGuide(desktop);
         await supervisor.GetByRole(AriaRole.Link, new() { Name = "Abrir Supervisión", Exact = true }).ClickAsync();
         var count = supervisor.GetByTestId("received-count");
         await Expect(count).ToHaveTextAsync("10", new() { Timeout = 45_000 });
@@ -107,16 +106,38 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
         Require(errors.IsEmpty, string.Join(Environment.NewLine, errors));
     }
 
-    private async Task ReadGuide(IPage page)
+    private async Task<IPage> ReadGuide(IBrowserContext desktop)
     {
+        var probeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseProbe = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await desktop.RouteAsync("**/api/capabilities", async route =>
+        {
+            probeStarted.SetResult();
+            await releaseProbe.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            await route.FulfillAsync(new() { Status = 503 });
+        }, new() { Times = 1 });
+        var page = await Page(desktop, options.Site);
         await Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToContainTextAsync("dos veces");
         var run = page.GetByTestId("guide-run");
         var result = page.GetByTestId("guide-result");
-        await page.RouteAsync("**/api/sessions", route => route.FulfillAsync(new() {
-            Status = 503, ContentType = "application/json", Body = "{\"message\":\"Servicio temporalmente ocupado\"}"
-        }));
-        await run.ClickAsync();
-        await Expect(result).ToContainTextAsync("Servicio temporalmente ocupado");
+        var openings = 0;
+        await page.RouteAsync("**/api/sessions", async route =>
+        {
+            Interlocked.Increment(ref openings);
+            await route.FulfillAsync(new() {
+                Status = 503, ContentType = "application/json", Body = "{\"message\":\"Servicio temporalmente ocupado\"}"
+            });
+        });
+        try
+        {
+            await probeStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await run.ClickAsync();
+            await Expect(result).ToContainTextAsync("Conectando con el almacén");
+            Require(openings == 0, "La portada debe esperar al servicio antes de crear la recepción.");
+        }
+        finally { releaseProbe.TrySetResult(); }
+        await Expect(result).ToContainTextAsync("Servicio temporalmente ocupado", new() { Timeout = 15_000 });
+        Require(openings == 1, "Un fallo de la apertura no debe repetir el POST.");
         await page.UnrouteAsync("**/api/sessions");
         await run.ClickAsync();
         await Expect(result).ToContainTextAsync("Una sola entrada", new() { Timeout = 45_000 });
@@ -135,6 +156,7 @@ internal sealed partial class BrowserJourney(JourneyOptions options)
         await page.GetByRole(AriaRole.Link, new() { Name = "Tecnologías y código" }).ClickAsync();
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Qué hace cada tecnología" })).ToBeInViewportAsync();
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Cómo usé la IA durante el desarrollo" })).ToBeVisibleAsync();
+        return page;
     }
 
     private static async Task SwitchWorkstations(IPage page)
