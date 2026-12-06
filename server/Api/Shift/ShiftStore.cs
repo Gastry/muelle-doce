@@ -14,7 +14,7 @@ public sealed class ShiftStore(string connectionString, TimeProvider clock)
 
     private async Task<ShiftState> GetOnce(Guid id, CancellationToken ct)
     {
-        await using var db = new SqlConnection(connectionString);
+        await using var db = SqlConnections.Create(connectionString);
         await db.OpenAsync(ct);
         await using var tx = (SqlTransaction)await db.BeginTransactionAsync(ct);
         var current = await Read(db, tx, id, false, ct);
@@ -27,7 +27,7 @@ public sealed class ShiftStore(string connectionString, TimeProvider clock)
 
     private async Task<ShiftState> DecideOnce(Guid id, string etag, DecisionRequest input, CancellationToken ct)
     {
-        await using var db = new SqlConnection(connectionString);
+        await using var db = SqlConnections.Create(connectionString);
         await db.OpenAsync(ct);
         await using var tx = (SqlTransaction)await db.BeginTransactionAsync(ct);
         var current = await Read(db, tx, id, true, ct);

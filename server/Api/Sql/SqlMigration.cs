@@ -7,7 +7,7 @@ internal static class SqlMigration
 {
     public static async Task Apply(string connectionString, int version, string file, CancellationToken ct)
     {
-        await using var db = new SqlConnection(connectionString);
+        await using var db = SqlConnections.Create(connectionString);
         await db.OpenAsync(ct);
         await using var tx = (SqlTransaction)await db.BeginTransactionAsync(ct);
         using var check = new SqlCommand("""

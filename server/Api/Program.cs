@@ -3,7 +3,7 @@ using MuelleDoce;
 using MuelleDoce.Shifts;
 
 var app = ReceptionApi.Build(args);
-await app.Services.GetRequiredService<ReceptionStore>().Initialize();
+await app.Services.GetRequiredService<ReceptionStore>().Initialize(app.Lifetime.ApplicationStopping);
 await app.Services.GetRequiredService<ShiftStore>().Initialize(app.Lifetime.ApplicationStopping);
 await app.RunAsync();
 

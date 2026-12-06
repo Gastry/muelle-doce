@@ -14,7 +14,7 @@ public sealed class ReceptionStore(string connectionString, TimeProvider clock)
     private async Task<Session> CreateOnce(CancellationToken ct)
     {
         var id = Guid.NewGuid();
-        await using var db = new SqlConnection(connectionString);
+        await using var db = SqlConnections.Create(connectionString);
         await db.OpenAsync(ct);
         using var tx = db.BeginTransaction();
         using var seed = new SqlCommand("""
@@ -60,7 +60,7 @@ public sealed class ReceptionStore(string connectionString, TimeProvider clock)
     private async Task<T> InSessionOnce<T>(Guid id, bool write,
         Func<SqlConnection, SqlTransaction, Session, Task<T>> run, CancellationToken ct)
     {
-        await using var db = new SqlConnection(connectionString);
+        await using var db = SqlConnections.Create(connectionString);
         await db.OpenAsync(ct);
         using var tx = db.BeginTransaction();
         var session = await Snapshot(db, tx, id, write, ct);
