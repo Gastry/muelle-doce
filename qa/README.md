@@ -1,6 +1,6 @@
 # Aceptación independiente en C#
 
-El arnés verifica los contratos de [recepción](../SPEC.md) y [turno](../TURNO.md) contra una instancia en ejecución. `qa/Contract` consume la API por HTTP con xUnit. `qa/Browser` ejercita la interfaz Angular con Playwright para .NET. Ambos proyectos usan C# y .NET 10. Cada escenario abre su propia sesión. Las pruebas de dominio, persistencia en SQL Server y notificación tras la transacción pertenecen a la [suite del servidor](../server/Tests/).
+Como agente de aceptación, deriva los resultados esperados de los contratos de [recepción](../SPEC.md) y [turno](../TURNO.md). Verifica las operaciones por HTTP con xUnit en `qa/Contract` y la interacción entre puestos con Playwright para .NET en `qa/Browser`. Ambos proyectos usan C# y .NET 10. Abre una sesión propia por escenario. Las pruebas de dominio, persistencia en SQL Server y notificación tras la transacción pertenecen a la [suite del servidor](../server/Tests/).
 
 ## Contrato de la API con xUnit
 
@@ -49,6 +49,8 @@ dotnet run --no-build -c Release --project qa/Browser -- --base http://localhost
 El [control documental](../tools/check_docs.py) comprueba enlaces locales e inventario de operaciones HTTP. El flujo SQL contrasta las cifras de dominio e integración con el TRX. El de aceptación compara el esquema servido por el contenedor con el publicado y comprueba las cifras de casos HTTP, navegador y catálogo. El campo `servers` de OpenAPI depende del origen consultado.
 
 ## Renovar la evidencia publicada
+
+Como agente de coordinación, usa los artefactos de la revisión que vas a documentar. Conserva los enlaces históricos de las regresiones cuando renueves los materiales de la entrega.
 
 1. **Seleccionar el commit.** Localizar los dos trabajos con `gh run list --workflow sql.yml` y `gh run list --workflow verify.yml`. Comprobar el SHA de ambos con `gh run view ID --json headSha` y revisar los resultados. Si han cambiado las cifras o el contrato, ambos trabajos conservan los artefactos para actualizar la documentación.
 2. **Descargar y procesar los informes.** Usar directorios nuevos bajo `artifacts/`. El ejemplo corresponde a `c672c1a`. Para otra revisión, sustituir los dos identificadores de ejecución, el SHA y los directorios.
