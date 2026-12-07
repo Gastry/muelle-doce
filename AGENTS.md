@@ -21,7 +21,7 @@ La fuente de las reglas de negocio son los contratos de [recepción](SPEC.md) y 
 
 ## Mantenimiento continuo
 
-- **Autorización para producción (PRO).** Antes de cada despliegue en producción, pide autorización explícita a Juan Mauricio y espera a que confirme esa versión. La regla también se aplica a las reversiones y a los cambios publicados en Azure o Cloudflare.
+- **Autorización para producción (PRO).** Antes de cada despliegue en producción, pídeme autorización explícita y espera mi confirmación para esa versión. La regla también se aplica a las reversiones y a los cambios publicados en Azure o Cloudflare.
 - **Especificaciones.** Una ficha define alcance, reglas y criterios verificables. Usa vocabulario del dominio y datos concretos cuando aclaren un límite, un conflicto o un reintento. Los pasos de navegación pertenecen al README. En una especificación de interfaz, identifica un control cuando su presencia, su estado o su comportamiento forme parte del requisito.
 - **Cambios de comportamiento.** Actualiza en la misma entrega coordinada el contrato, la ficha y, cuando cambie el uso, el README. Mantén identificadores, dependencias y referencias a pruebas. Si encuentras una regla anterior sin cubrir fuera del alcance del cambio, déjala registrada como pendiente.
 - **Pruebas unitarias.** Cuando añadas código que introduzca lógica que pueda probarse de forma aislada, añade o amplía las pruebas unitarias correspondientes en la misma entrega. Por ejemplo, si incorporas una validación de bultos, prueba un caso que deba aceptarse y otro que deba rechazarse. Ejecuta las pruebas afectadas antes de dar el cambio por terminado.
