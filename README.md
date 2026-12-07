@@ -2,7 +2,7 @@
 
 Aplicación web de recepción de mercancías y planificación de muelles. Preparada por **Juan Mauricio Piano Monzó** para **Improving Logistics & Consulting**. La interfaz Angular comparte una API REST en C# y ASP.NET Core. SQL Server conserva las lecturas, las incidencias y las decisiones de turno.
 
-[Explorar la demo y probar el doble escaneo](https://muelle-doce.gastry.es/) · [Ver el vídeo del turno](https://muelle-doce.gastry.es/media/turno.mp4) · [Presentación interactiva](https://muelle-doce.gastry.es/presentacion/) · [Descargar las diapositivas](https://muelle-doce.gastry.es/presentacion/muelle-doce.pdf)
+[Encargo de producto](specs/00-encargo.md) · [Demo en vivo](https://muelle-doce.gastry.es/) · [Vídeo del turno](https://muelle-doce.gastry.es/media/turno.mp4) · [Presentación interactiva](https://muelle-doce.gastry.es/presentacion/) · [Diapositivas en PDF](https://muelle-doce.gastry.es/presentacion/muelle-doce.pdf)
 
 ## Documentación del proyecto
 
@@ -10,14 +10,14 @@ Aplicación web de recepción de mercancías y planificación de muelles. Prepar
 |---|---|
 | [Contrato de recepción](SPEC.md) | Modelo de bulto, altas y duplicados, cierre y operaciones HTTP. |
 | [Contrato de turno](TURNO.md) | Restricciones del planificador, revisión de agenda y confirmación de decisiones. |
-| [Especificaciones y tareas](specs/README.md) | Encargos de desarrollo con alcance, dependencias y comprobaciones de entrega. [Ejemplo: validación de una lectura](specs/02-lecturas.md#le-01-validar-los-datos-de-una-lectura). |
+| [Especificaciones y tareas](specs/README.md) | Órdenes de implementación y verificación por rol, con sus dependencias y criterios de aceptación. [LE-01 · Validación de una lectura](specs/02-lecturas.md#le-01-validar-los-datos-de-una-lectura). |
 | [Acuerdos de trabajo](AGENTS.md) | Límites por rol, revisión del diff y mantenimiento de contratos. |
 | [Arnés de aceptación](qa/README.md) | Pruebas independientes por HTTP y navegador, comandos e informes. |
 | [Despliegue en Azure](deploy/azure/README.md) | Recursos, identidades, conexión SQL y verificación del contenedor publicado. |
 
 ## Especificación, agentes y controles
 
-Los contratos de recepción y turno fijan el resultado observable. A partir de ellos se separó el trabajo de interfaz, API y aceptación. Por ejemplo, **L3** exige que dos lecturas idénticas registren un solo bulto. **LE-04** comprueba esa regla con veinte solicitudes concurrentes, cuenta las respuestas y vuelve a consultar SQL Server a través de la API. Los contratos preceden a la implementación de cada flujo. El desglose detallado en tareas se documentó posteriormente. [Especificación de lecturas](specs/02-lecturas.md) · [Ejemplo de encargo](specs/README.md#cómo-entregar-una-tarea-a-un-agente)
+Implementa cada operación a partir de su contrato. Para el escaneo concurrente, **L3** exige que dos lecturas idénticas registren un solo bulto. En **LE-04**, envía veinte solicitudes concurrentes, cuenta las respuestas y vuelve a consultar la recepción por HTTP para contrastar el estado persistido. Los contratos preceden a la implementación de cada flujo. El desglose detallado en tareas se documentó posteriormente. [Criterio L3](specs/02-lecturas.md#l3-lecturas-repetidas-y-pérdida-de-respuesta) · [Encargos de API, interfaz y aceptación](specs/README.md#integración-del-escaneo-entre-puestos)
 
 El control de alcance verifica todos los archivos de la entrega contra la carpeta del rol. Un agente del servidor no puede incluir en su entrega una edición del contrato con el que se evaluará su trabajo. Coordinación revisa el diff completo y los cambios de reglas compartidas. El arnés de aceptación ejecuta sus propias comprobaciones contra la imagen integrada. [Acuerdos de trabajo](AGENTS.md) · [arnés independiente en C#](qa/)
 
@@ -95,14 +95,16 @@ El flujo manual exige las dos verificaciones del mismo commit de `main`, publica
 
 El entorno de GitHub `azure-demo` usa OIDC y las variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP` y `AZURE_CONTAINER_APP`. Admite revisores obligatorios. La aplicación requiere ingreso HTTPS al puerto 8080, acceso a GHCR y una referencia secreta para `ConnectionStrings__Recepciones` con permisos de migración en la base de pruebas.
 
-Cloudflare sirve la portada, Angular, los QR de muestra y la presentación desde el dominio del portfolio. Puedes leer la guía mientras Azure arranca. Las recepciones, decisiones de turno y conexiones de SignalR siguen llegando a la API de Azure. Tras desplegar en Azure, publica los archivos de esa imagen con `python tools/package_demo.py --azure-run ID` y `npx wrangler@4 deploy`. [Rutas del dominio](wrangler.jsonc) · [Publicación del dominio](deploy/azure/README.md#publicar-el-dominio-del-portfolio)
+Cloudflare sirve la portada, Angular, los QR de muestra y la presentación mientras Azure arranca. Las recepciones, decisiones de turno y conexiones de SignalR llegan a la API de Azure. Coordinación prepara la imagen y publica la versión autorizada según el procedimiento de despliegue. [Rutas del dominio](wrangler.jsonc) · [Publicación del dominio](deploy/azure/README.md#publicar-el-dominio-del-portfolio)
 
 Para ejecutar la variante SQLite en local, compila Angular con `npm ci` y `npm run build` desde `web/`. En la raíz, ejecuta `python tools/package_demo.py` y `npx wrangler@4 dev --local --infer-origin-from-routes=false`.
 
-## Probar la aplicación
+## Verificación de los flujos de almacén
 
-- **Doble escaneo.** En la portada, **Enviar dos lecturas** crea una recepción con diez bultos recibidos y envía dos lecturas de MD-011. El resultado muestra «Alta», «Duplicado» y **Movimientos de MD-011: 1**. **Abrir esta recepción → Historial de recepción** permite comprobar la anotación. Recargar conserva los once recibidos. **Nueva sesión de prueba** permite empezar desde diez. La presentación incluye el ensayo de veinte lecturas. [guía de la demo](https://muelle-doce.gastry.es/) · [lanzar veinte lecturas simultáneas](https://muelle-doce.gastry.es/presentacion/#concurrencia)
-- **Móvil y escritorio.** En Supervisión, **QR de los bultos** abre las etiquetas del plano. Elige MD-011 y pulsa **Enlazar terminal móvil**. Lee el QR de enlace con la cámara normal del teléfono. Cuando se abra el terminal web, permite la cámara. En el ordenador selecciona **Volver a la etiqueta** y escanea MD-011 desde el móvil. El contador cambia cuando confirmas **Registrar bulto**. Con un solo teléfono puedes usar **Probar con una etiqueta de ejemplo**. [terminal](https://muelle-doce.gastry.es/?view=operario)
-- **Planificación.** En Turno, simula 30 minutos de retraso para REC-042 y compara la espera con ambos planes. Confirma uno con su motivo y recarga para comprobar el historial. El experimento de dos supervisores permite contrastar las respuestas y abrir la agenda que quedó guardada. [centro de operaciones](https://muelle-doce.gastry.es/?view=turno) · [Enfrenta a dos supervisores](https://muelle-doce.gastry.es/presentacion/#supervisores)
+Como agente de aceptación, usa una sesión de prueba independiente por escenario y contrasta lo que presenta Angular con una consulta posterior a la API.
+
+- **Doble escaneo.** Ejecuta el ensayo de la portada con MD-011. Exige un alta y un duplicado. Lee mediante la API la sesión enlazada en el resultado y comprueba que contiene once bultos recibidos y un solo movimiento para MD-011. [Criterio P6](specs/08-publicacion.md#criterio-p6)
+- **Móvil y escritorio.** Enlaza dos contextos de navegador con el QR de la misma recepción. Captura MD-011 desde el terminal y comprueba que el recuento en Supervisión sigue en diez. Confirma la lectura y espera a que el otro puesto muestre once. Comprueba también el registro manual cuando la cámara no está disponible. [Criterios del terminal](specs/04-terminal.md#criterios-de-aceptación)
+- **Planificación.** Simula 30 minutos de retraso en REC-042 y comprueba que la simulación conserva la revisión. Envía dos confirmaciones válidas sobre esa revisión. Exige una respuesta HTTP 200 y otra 412, y contrasta el motivo y el plan de la decisión aceptada con la agenda que devuelve la API. [Contrato del turno](TURNO.md#criterios-de-aceptación)
 
 ![Agenda del turno con las siete citas distribuidas entre los tres muelles](presentacion/turno-portada.webp)

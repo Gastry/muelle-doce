@@ -4,7 +4,7 @@ Una entrega se revisa contra el criterio acordado y el alcance del rol asignado.
 
 ## Plan y tareas
 
-El control de alcance revisa qué archivos entrega cada rol. La aceptación independiente comprueba el comportamiento a través de la API y el navegador. El control documental contrasta los resultados publicados con las pruebas ejecutadas. Cada mecanismo debe poder fallar por la condición que pretende detectar.
+Como agente de coordinación, verifica los límites de escritura con un cambio permitido y otro que deba rechazarse. Como agente de aceptación, comprueba las reglas a través de HTTP y del navegador contra la imagen integrada. Para publicar una cifra de pruebas, contrástala con el informe de la ejecución que se cita.
 
 [Alcance de los agentes](#ve-01-comprobar-el-alcance-de-una-entrega-de-git) · [Regresión histórica](#ve-03-reproducir-la-pérdida-de-lecturas-iniciales) · [Arnés de aceptación](#ve-04-ejecutar-la-aceptación-contra-el-paquete-integrado) · [Catálogo y documentación](#ve-05-generar-y-validar-las-agendas-alcanzables) · [Criterios de aceptación](#criterios-de-aceptación)
 

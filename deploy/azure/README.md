@@ -14,6 +14,8 @@ El dominio `muelle-doce.gastry.es` sirve Angular y la presentación con Cloudfla
 
 ## Primera conexión
 
+Como agente de coordinación, comprueba la configuración efectiva antes de modificar recursos. Antes de desplegar o revertir una versión en Azure o Cloudflare, pídeme la autorización prevista en los [acuerdos de trabajo](../../AGENTS.md#mantenimiento-continuo) y espera mi confirmación.
+
 1. Comprobar `useFreeLimit=true` y `freeLimitExhaustionBehavior=AutoPause` en la base. Asignar al contenedor la identidad administrada. Configurar `ConnectionStrings__Recepciones` con `Authentication=Active Directory Managed Identity`, el `User Id` de esa identidad, el catálogo `MuelleDoce` y TLS con validación del certificado.
 2. Ejecutar [usuario-api.sql](usuario-api.sql) en la base desde una conexión administrativa autorizada, pasando el `ClientId` de la identidad como variable SQLCMD. El script comprueba la identidad en ejecuciones posteriores. El usuario contenido necesita aplicar las migraciones incluidas en la imagen y registrar recepciones.
 3. Autorizar en el cortafuegos de la base las IP de salida que Container Apps publica para el recurso. Revisar las reglas si cambia el conjunto de direcciones. En la inicialización se verificaron 161 reglas de base de datos y se retiró la regla temporal de servidor. [Red de Azure Container Apps](https://learn.microsoft.com/azure/container-apps/networking)

@@ -4,7 +4,7 @@ La unidad de entrega es una imagen Docker identificada por su huella SHA-256. El
 
 ## Plan y tareas
 
-El flujo tiene dos salidas: una imagen comprobada en GHCR y una revisión desplegada y verificada por HTTPS. La opción de publicar solo la imagen permite completar la primera fase antes de configurar Azure. Para operar sobre recursos reales se aplica la configuración y el límite de gasto registrados en la [guía del entorno](../deploy/azure/README.md#coste).
+Prepara una imagen en GHCR a partir del commit verificado. El modo `solo_imagen` debe terminar con su digest. Para el despliegue, identifica el commit, la imagen y el destino y pídeme autorización explícita para esa versión. Una vez autorizado, verifica por HTTPS la revisión activa. Respeta la configuración y el límite de gasto registrados en la [guía del entorno](../deploy/azure/README.md#coste).
 
 [Imagen verificada](#pu-01-vincular-la-imagen-con-el-código-que-pasó-las-pruebas) · [Entorno e identidades](#pu-02-configurar-el-escalado-de-la-aplicación-de-prueba) · [Conexión a SQL](#pu-05-permitir-las-conexiones-sql-desde-la-aplicación) · [Publicación en Azure](#pu-08-habilitar-el-origen-https-del-contenedor) · [Entrega web y aceptación](#pu-10-identificar-la-entrega-en-los-tres-puestos) · [Criterios de aceptación](#criterios-de-aceptación)
 

@@ -4,7 +4,7 @@ Una decisión se aplica sobre la revisión de agenda que consultó el supervisor
 
 ## Plan y tareas
 
-La simulación facilita el ETag del horario que se revisó. La confirmación debe comprobar ese valor en el momento de escribir, recalcular el plan en el servidor y persistir horario y decisión juntos. Para el cliente, una precondición fallida es una oportunidad de revisar el borrador. Para el servidor, es una operación sin efectos.
+Conserva en el borrador el ETag que devolvió la simulación. Al confirmar, comprueba esa revisión dentro de la transacción, recalcula el plan en el servidor y guarda juntos la decisión y el horario. Si otro supervisor ya confirmó una decisión sobre esa revisión, devuelve HTTP 412 y conserva la agenda vigente. Mantén en el cliente el motivo y la estrategia para que el supervisor pueda revisar su propuesta.
 
 [Precondición y persistencia](#de-01-exigir-la-revisión-consultada-al-confirmar) · [Conflictos entre supervisores](#de-04-probar-dos-confirmaciones-desde-la-misma-revisión) · [Exportación CSV](#de-06-exportar-el-historial-sin-perder-el-contenido-del-motivo) · [Validación del motivo](#de-08-validar-el-motivo-antes-de-consumir-una-revisión) · [Prueba pendiente del borrador](#de-09-comprobar-el-borrador-inmediatamente-después-del-conflicto) · [Criterios de aceptación](#criterios-de-aceptación)
 

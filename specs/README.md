@@ -1,6 +1,6 @@
 # Especificaciones y tareas de Muelle Doce
 
-Los contratos de [recepción](../SPEC.md) y [turno](../TURNO.md) definen el comportamiento compartido por la API, la interfaz y las pruebas de aceptación. Las fichas siguientes identifican las reglas de cada operación, sus casos límite y las tareas necesarias para implementarlas o verificarlas.
+Parte del [encargo de producto](00-encargo.md). Para trabajar en una operación, usa el contrato de [recepción](../SPEC.md) o de [turno](../TURNO.md) y la ficha de esa operación. Cada tarea identifica el rol, el archivo de entrada, las dependencias y el resultado que debe observarse para aceptarla.
 
 ## Mapa de funcionalidades
 
@@ -15,22 +15,17 @@ Los contratos de [recepción](../SPEC.md) y [turno](../TURNO.md) definen el comp
 | [07 · Revisar el trabajo](07-verificacion.md) | Límites por rol, regresión histórica y aceptación independiente. | V1–V4 |
 | [08 · Publicar en Azure](08-publicacion.md) | Procedencia de la imagen, permisos, publicación en Azure y apertura del dominio tras una pausa. | P1–P7 |
 
-## Cómo entregar una tarea a un agente
+## Integración del escaneo entre puestos
 
-Entrega al agente el enlace directo al encargo. Cada apartado identifica el rol, el archivo de entrada, las tareas de las que depende y los criterios que debe cumplir. El cuerpo concreta los datos de partida, el cambio que hay que implementar y cómo verificarlo. Los enlaces de dependencia permiten localizar la operación que debe existir antes de empezar. El alcance de escritura de cada rol se define en los [acuerdos de trabajo](../AGENTS.md).
+**API.** Valida el código, el estado y la nota con el manifiesto de la sesión. Si el bulto ya tiene una lectura, compara sus datos con los recibidos. Guarda el alta y su movimiento en la misma transacción de SQL Server. Para la prueba de concurrencia, parte de MD-011 pendiente y envía veinte lecturas iguales. Exige una sola alta y vuelve a consultar el historial. [LE-01 · Entrada](02-lecturas.md#le-01-validar-los-datos-de-una-lectura) · [LE-02 · Duplicado o conflicto](02-lecturas.md#le-02-resolver-duplicados-y-conflictos) · [LE-03 · Escritura](02-lecturas.md#le-03-guardar-el-bulto-y-el-movimiento-en-una-transacción) · [LE-04 · Concurrencia](02-lecturas.md#le-04-probar-veinte-escaneos-concurrentes)
 
-Por ejemplo, el registro de un bulto se reparte en encargos distintos:
+**Interfaz.** Mantén la sesión del enlace al abrir el terminal. Al reconocer el QR, rellena el código y deja que el operario confirme el estado. Actualiza el manifiesto de Supervisión a partir de los datos guardados. [QR-04 · Confirmación del operario](04-terminal.md#qr-04-registrar-la-lectura-tras-la-confirmación-del-operario) · [QR-06 · Actualización de Supervisión](04-terminal.md#qr-06-recuperar-en-supervisión-el-estado-guardado)
 
-- [LE-01 · Validación de la lectura](02-lecturas.md#le-01-validar-los-datos-de-una-lectura) recibe el manifiesto, los datos del terminal y una hora fija. Su entrega es la regla de dominio, con los límites de la nota y los errores esperados.
-- [LE-03 · Escritura en SQL Server](02-lecturas.md#le-03-guardar-el-bulto-y-el-movimiento-en-una-transacción) usa esa decisión dentro de la transacción que guarda el bulto y el movimiento.
-- [LE-04 · Prueba de concurrencia](02-lecturas.md#le-04-probar-veinte-escaneos-concurrentes) se encarga al rol API con SQL Server disponible. El resultado se contrasta con una nueva consulta HTTP después de las veinte solicitudes.
-- [LE-05 · Aceptación por HTTP](02-lecturas.md#le-05-verificar-el-conflicto-desde-un-cliente-http) se encarga al rol de aceptación. Verifica desde un cliente que un conflicto no sobrescribe la lectura original.
+**Aceptación.** Comprueba a través de HTTP que ocho lecturas iguales producen una sola alta. En otra sesión, registra MD-011 en buen estado y comunícalo después como dañado. Exige HTTP 409 y comprueba que la segunda petición conserva la primera lectura. Verifica también el alta entre dos navegadores enlazados. [Prueba HTTP concurrente](../qa/Contract/RecepcionWebTests.cs) · [LE-05 · Conflicto](02-lecturas.md#le-05-verificar-el-conflicto-desde-un-cliente-http) · [QR-07 · Dos navegadores](04-terminal.md#qr-07-comprobar-el-alta-entre-dos-navegadores)
 
-En la revisión de cada entrega se contrasta el diff con el alcance del rol y se recoge el resultado de su comprobación. Una tarea puede describir una prueba que aún falta escribir. [DE-09](06-decision.md#de-09-comprobar-el-borrador-inmediatamente-después-del-conflicto) identifica expresamente esa situación.
+**Coordinación.** Contrasta cada diff con el [alcance del rol](../AGENTS.md#alcance-de-cada-entrega). Para aceptar el escaneo concurrente, recoge el resultado de LE-04 contra una base SQL Server de pruebas y el de la suite HTTP independiente. Registra como pendiente cualquier criterio cuya comprobación falte, como la conservación del borrador de turno en [DE-09](06-decision.md#de-09-comprobar-el-borrador-inmediatamente-después-del-conflicto).
 
-Para L3, la prueba del servidor lanza veinte solicitudes y la prueba externa de aceptación lanza ocho. En ambos casos se exige un solo registro del bulto. [Prueba del servidor](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c664e/server/Tests/ReceptionHttpTests.cs#L136) · [Prueba externa](https://github.com/Gastry/muelle-doce/blob/b9a190c4421292f68158fd0647726abf4c664e/qa/Contract/RecepcionWebTests.cs#L170)
-
-Prueba de integración, desde la raíz con el SDK .NET 10 y una base SQL Server de pruebas configurada. [Preparar el entorno](../README.md#ejecución-local)
+Ejecuta la prueba de integración LE-04 desde la raíz con el SDK .NET 10 y la [base de pruebas configurada](../README.md#ejecución-local).
 
 ```sh
 dotnet test server/Tests --filter FullyQualifiedName~TwentyConcurrentScansProduceOneMovement
@@ -40,6 +35,6 @@ dotnet test server/Tests --filter FullyQualifiedName~TwentyConcurrentScansProduc
 
 Los contratos de recepción y turno se introdujeron antes de implementar cada flujo. La primera descomposición en tareas se reconstruyó el **3 de diciembre de 2026** a partir de los contratos, el código y las pruebas de la [revisión b9a190c](https://github.com/Gastry/muelle-doce/commit/b9a190c). [Especificación inicial de recepción](https://github.com/Gastry/muelle-doce/commit/7a8a807) · [Especificación inicial del turno](https://github.com/Gastry/muelle-doce/commit/7b9a3a3)
 
-El **6 de diciembre de 2026** se ampliaron los encargos con entradas, límites de implementación, dependencias y comprobaciones de entrega a partir del sistema existente. Las fechas y el orden del trabajo original se pueden consultar en Git.
+El **6 de diciembre de 2026** se ampliaron los encargos con entradas, límites de implementación, dependencias y comprobaciones de entrega a partir del sistema existente. El **7 de diciembre de 2026** se reunieron los dos contratos en el [encargo de producto](00-encargo.md).
 
-Para cambios nuevos, se acuerda primero el comportamiento y un criterio observable. Se delimita después la tarea de implementación o verificación. Una entrega conserva la relación entre el criterio, el cambio y su prueba. Los enlaces a regresiones históricas se fijan a la revisión examinada. Las comprobaciones que falten se mantienen identificadas como pendientes. [Guía de GitHub Spec Kit](https://github.github.com/spec-kit/quickstart)
+Cuando cambie una regla, acuerda primero el resultado observable. Actualiza el contrato y la ficha afectada, identifica la prueba que debe detectar el cambio y conserva su resultado en la entrega. Fija las referencias históricas al commit examinado.

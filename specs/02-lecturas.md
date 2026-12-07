@@ -17,7 +17,7 @@ La actualización del bulto y la inserción del movimiento se confirman en una s
 
 ## Plan y tareas
 
-Resolver primero la decisión de dominio para una lectura y después integrarla en la escritura de SQL Server. El par formado por la sesión y el código identifica al bulto. Para decidir si una lectura es duplicada se comparan además el estado y la nota normalizada. La comprobación de concurrencia necesita conexiones reales al servidor. Dos llamadas consecutivas a la regla de dominio solo demuestran el comportamiento del reintento.
+Resuelve primero la decisión de dominio y después intégrala en la escritura de SQL Server. Identifica el bulto por la sesión y el código. Para reconocer un duplicado, compara también el estado y la nota normalizada. Verifica la escritura concurrente sobre conexiones reales al servidor y usa las pruebas de dominio para cubrir el reintento secuencial.
 
 [Validación del mensaje](#le-01-validar-los-datos-de-una-lectura) · [Duplicados y conflictos](#le-02-resolver-duplicados-y-conflictos) · [Escritura en SQL Server](#le-03-guardar-el-bulto-y-el-movimiento-en-una-transacción) · [Pruebas de concurrencia y reintento](#le-04-probar-veinte-escaneos-concurrentes) · [Criterios de aceptación](#criterios-de-aceptación)
 

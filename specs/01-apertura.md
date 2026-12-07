@@ -4,7 +4,7 @@ La apertura de REC-042 crea una sesión independiente con su manifiesto de doce 
 
 ## Plan y tareas
 
-La referencia REC-042 identifica la entrega de ejemplo. Cada apertura crea un identificador de sesión distinto. Primero se establece esa separación en el esquema. Después se crean juntos los bultos y sus movimientos iniciales. La aceptación externa comprueba el estado usando únicamente las direcciones devueltas por la API.
+Usa REC-042 como referencia de entrega en todas las sesiones y asigna un identificador distinto a cada apertura. Implementa primero esa separación en el esquema de SQL Server. Al crear la sesión, guarda juntos los bultos y sus movimientos iniciales. Para aceptar la apertura, recupera cada recepción desde la dirección que devuelve la API y comprueba que conserva su propio historial.
 
 [Esquema y datos iniciales](#ap-01-definir-las-claves-de-recepción-bultos-y-movimientos) · [Contrato HTTP](#ap-04-exponer-el-alta-y-la-consulta-de-sesión) · [Pruebas de apertura](#ap-05-cruzar-las-lecturas-iniciales-con-los-bultos-por-http) · [Criterios de aceptación](#criterios-de-aceptación)
 
